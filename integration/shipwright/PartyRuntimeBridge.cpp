@@ -249,7 +249,9 @@ void UpdateOnlineRelay() {
                 sOnlineStatusMessage.resize(512U);
             }
         } else if (type == "DISABLE_ANCHOR") {
-            sOnlineStatusMessage = "Anchor disabled this connection.";
+            if (sOnlineStatusMessage.empty()) {
+                sOnlineStatusMessage = "Anchor disabled this connection.";
+            }
         } else if (type == "ALL_CLIENT_STATE" &&
                    sOnlineStatusMessage == "Anchor disabled this connection.") {
             // A fresh room roster after reconnect means the old disable notice
