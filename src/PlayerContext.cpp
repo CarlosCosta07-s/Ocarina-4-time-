@@ -42,7 +42,7 @@ void PlayerContextRegistry::Sync(const LocalSession& session, const PlayerInputA
         }
     }
 
-    if (mActiveCount == 0) {
+    if (mActiveCount == 0 || outputWidth <= 0 || outputHeight <= 0) {
         return;
     }
 
