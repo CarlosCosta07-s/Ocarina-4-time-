@@ -1,6 +1,6 @@
 # Integração com Shipwright
 
-## Estado da integração 0.11.0
+## Estado da integração 0.11.1
 
 O núcleo C++17 já contém lobby, associação de controles, contextos de jogador, poses de câmera e seleção entre tela única ou tela dividida. A integração experimental com o engine agora está em `integration/shipwright` e possui três partes:
 
