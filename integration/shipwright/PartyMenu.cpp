@@ -53,15 +53,16 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
     ImGui::TextWrapped("Local multiplayer for up to four players. Each additional player needs a separate controller.");
     ImGui::SeparatorText("Local Multiplayer");
 
-    CVarCheckbox("Enable local multiplayer##O4TLocal", CVAR_PARTY_ENABLED,
+    CVarCheckbox("Enable multiplayer##O4TLocal", CVAR_PARTY_ENABLED,
                  CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
-                     .Tooltip("Enables secondary local players and the multiplayer interaction system."));
+                     .Tooltip("Enables the Ocarina 4 Time runtime. Required for both local and online sessions."));
+    bool localEnabled = CVarGetInteger(CVAR_PARTY_ENABLED, 0) != 0;
 
     static const char* displayModes[] = { "Split screen", "Single shared screen" };
     int displayMode = std::clamp(CVarGetInteger(CVAR_PARTY_DISPLAY_MODE, 0), 0, 1);
     ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
     if (ImGui::Combo("Display mode##O4TDisplayMode", &displayMode, displayModes,
-                     static_cast<int>(std::size(displayModes)))) {
+                     2)) {
         CVarSetInteger(CVAR_PARTY_DISPLAY_MODE, displayMode);
         SaveSettings();
     }
@@ -73,6 +74,18 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
     CVarCheckbox("Enable online session##O4TOnline", CVAR_PARTY_ONLINE_ENABLED,
                  CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
                      .Tooltip("Connects one game instance to an Anchor room. Online play is experimental."));
+    bool onlineEnabled = CVarGetInteger(CVAR_PARTY_ONLINE_ENABLED, 0) != 0;
+    if (onlineEnabled && !localEnabled) {
+        // Online uses the same runtime and Link actor adapter; enabling it also
+        // activates the multiplayer runtime rather than leaving a dead relay CVar.
+        CVarSetInteger(CVAR_PARTY_ENABLED, 1);
+        SaveSettings();
+        localEnabled = true;
+    } else if (!localEnabled && onlineEnabled) {
+        CVarSetInteger(CVAR_PARTY_ONLINE_ENABLED, 0);
+        SaveSettings();
+        onlineEnabled = false;
+    }
 
     ImGui::Text("Anchor server");
     CVarInputString("Host##O4THost", CVAR_PARTY_ONLINE_HOST,
@@ -90,7 +103,7 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
                         .PlaceholderText("4 to 32 letters, numbers, - or _")
                         .Size(ImVec2(-1.0f, 0.0f)));
 
-    const bool onlineEnabled = CVarGetInteger(CVAR_PARTY_ONLINE_ENABLED, 0) != 0;
+    onlineEnabled = CVarGetInteger(CVAR_PARTY_ONLINE_ENABLED, 0) != 0;
     const std::string roomCode = CVarGetString(CVAR_PARTY_ONLINE_ROOM_CODE, "");
     const std::string host = CVarGetString(CVAR_PARTY_ONLINE_HOST, "anchor.hm64.org");
     if (onlineEnabled && (!IsValidRoomCode(roomCode) || host.empty())) {
