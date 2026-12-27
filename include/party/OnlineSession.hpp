@@ -4,6 +4,7 @@
 #include "party/Types.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
