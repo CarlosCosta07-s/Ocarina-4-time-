@@ -31,6 +31,7 @@ std::array<party::PlayerFrameInput, party::kMaxLocalPlayers> sInputs{};
 std::array<float, party::kMaxLocalPlayers> sCameraYaw{};
 std::array<bool, party::kMaxLocalPlayers> sInputReady{};
 std::array<party::PlayerMotion, party::kMaxLocalPlayers> sLastMotion{};
+std::array<std::int8_t, party::kMaxLocalPlayers> sAvatarAge{{-1, -1, -1, -1}};
 party::PlayerContextRegistry* sPlayerContexts = nullptr;
 
 void CoopAvatarActor_Init(Actor* actor, PlayState* play);
@@ -103,6 +104,17 @@ bool RegisterAvatarActor() {
 
 void CoopAvatarActor_Init(Actor* actor, PlayState* play) {
     Player* player = reinterpret_cast<Player*>(actor);
+    const std::uint8_t playerId = GetPlayerId(actor);
+    const party::PlayerContext* context =
+        sPlayerContexts != nullptr ? sPlayerContexts->Get(playerId) : nullptr;
+    const bool isRemote = context != nullptr && context->remote && context->hasRemoteVisual;
+    const s32 originalAge = gSaveContext.linkAge;
+    const u8 originalButtonItem0 = gSaveContext.equips.buttonItems[0];
+    const s32 avatarAge = isRemote ? context->remoteVisual.linkAge : originalAge;
+    gSaveContext.linkAge = avatarAge;
+    if (isRemote) {
+        gSaveContext.equips.buttonItems[0] = context->remoteVisual.buttonItem0;
+    }
 
     actor->room = -1;
     player->itemAction = -1;
@@ -113,7 +125,12 @@ void CoopAvatarActor_Init(Actor* actor, PlayState* play) {
     // Never invoke Player_Init or Player_Update for this secondary actor.
     Player_UseItem(play, player, ITEM_NONE);
     Player_SetModelGroup(player, Player_ActionToModelGroup(player, player->heldItemAction));
-    play->playerInit(player, play, gPlayerSkelHeaders[gSaveContext.linkAge]);
+    play->playerInit(player, play, gPlayerSkelHeaders[avatarAge]);
+    gSaveContext.linkAge = originalAge;
+    gSaveContext.equips.buttonItems[0] = originalButtonItem0;
+    if (playerId < party::kMaxLocalPlayers) {
+        sAvatarAge[playerId] = static_cast<std::int8_t>(avatarAge);
+    }
 
     Effect_Delete(play, player->meleeWeaponEffectIndex);
     player->meleeWeaponEffectIndex = TOTAL_EFFECT_COUNT;
@@ -131,6 +148,7 @@ void CoopAvatarActor_Destroy(Actor* actor, PlayState* play) {
         sInputReady[playerId] = false;
         sInputs[playerId] = {};
         sLastMotion[playerId] = party::PlayerMotion::Free;
+        sAvatarAge[playerId] = -1;
         // Actor_Delete frees this allocation immediately after the destroy callback.
         // Clear the registry token here so no context keeps a dangling actor pointer.
         if (sPlayerContexts != nullptr) {
@@ -163,6 +181,37 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
     }
 
     if (context->remote) {
+        if (context->hasRemoteVisual) {
+            const party::RemotePlayerVisualState& visual = context->remoteVisual;
+            if (player->modelGroup != visual.modelGroup) {
+                const s32 originalAge = gSaveContext.linkAge;
+                const u8 originalButtonItem0 = gSaveContext.equips.buttonItems[0];
+                gSaveContext.linkAge = visual.linkAge;
+                gSaveContext.equips.buttonItems[0] = visual.buttonItem0;
+                Player_SetModelGroup(player, visual.modelGroup);
+                gSaveContext.linkAge = originalAge;
+                gSaveContext.equips.buttonItems[0] = originalButtonItem0;
+            }
+
+            player->skelAnime.jointTable =
+                reinterpret_cast<Vec3s*>(const_cast<party::ShortVec3*>(visual.jointTable.data()));
+            player->skelAnime.movementFlags = visual.movementFlags;
+            player->skelAnime.prevTransl.x = visual.previousTranslation.x;
+            player->skelAnime.prevTransl.y = visual.previousTranslation.y;
+            player->skelAnime.prevTransl.z = visual.previousTranslation.z;
+            player->upperLimbRot.x = visual.upperLimbRotation.x;
+            player->upperLimbRot.y = visual.upperLimbRotation.y;
+            player->upperLimbRot.z = visual.upperLimbRotation.z;
+            player->currentBoots = visual.currentBoots;
+            player->currentShield = visual.currentShield;
+            player->currentTunic = visual.currentTunic;
+            player->heldItemId = visual.buttonItem0;
+            player->itemAction = visual.itemAction;
+            player->heldItemAction = visual.heldItemAction;
+            player->unk_862 = visual.unknown862;
+            player->unk_85C = visual.unknown85C;
+        }
+
         const party::Vec3& target = context->player.position;
         const float dx = target.x - actor->world.pos.x;
         const float dy = target.y - actor->world.pos.y;
@@ -187,7 +236,6 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
         actor->gravity = 0.0F;
         sLastMotion[playerId] = context->player.motion;
         Actor_SetFocus(actor, 50.0F);
-        LinkAnimation_Update(play, &player->skelAnime);
         return;
     }
 
@@ -276,6 +324,20 @@ void CoopAvatarActor_Draw(Actor* actor, PlayState* play) {
     if (play == nullptr || GET_PLAYER(play) == nullptr) {
         return;
     }
+
+    const std::uint8_t playerId = GetPlayerId(actor);
+    const party::PlayerContext* context =
+        sPlayerContexts != nullptr ? sPlayerContexts->Get(playerId) : nullptr;
+    if (context != nullptr && context->remote && context->hasRemoteVisual) {
+        const s32 originalAge = gSaveContext.linkAge;
+        const u8 originalButtonItem0 = gSaveContext.equips.buttonItems[0];
+        gSaveContext.linkAge = context->remoteVisual.linkAge;
+        gSaveContext.equips.buttonItems[0] = context->remoteVisual.buttonItem0;
+        Player_Draw(actor, play);
+        gSaveContext.linkAge = originalAge;
+        gSaveContext.equips.buttonItems[0] = originalButtonItem0;
+        return;
+    }
     Player_Draw(actor, play);
 }
 
@@ -358,6 +420,14 @@ void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime) {
         }
 
         if (context->remote) {
+            if (context->hasRemoteVisual && sAvatarAge[playerId] >= 0 &&
+                sAvatarAge[playerId] != static_cast<std::int8_t>(context->remoteVisual.linkAge)) {
+                sInputReady[playerId] = false;
+                contexts.UnbindActor(playerId);
+                Actor_Kill(actor);
+                continue;
+            }
+
             const auto currentScene = static_cast<std::uint16_t>(play->sceneNum);
             const auto currentRoom = static_cast<std::int16_t>(play->roomCtx.curRoom.num);
             if (context->remoteSceneId != currentScene || context->remoteRoomId != currentRoom) {
