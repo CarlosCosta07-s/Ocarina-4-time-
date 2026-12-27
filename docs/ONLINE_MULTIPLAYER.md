@@ -8,7 +8,7 @@ Estado: protótipo de transporte e presença online integrado ao núcleo e ao br
 - Cada sessão Ocarina 4 Time usa o identificador de sala \`o4t-<código>\`, isolando seus pacotes das salas comuns do Anchor.
 - O host padrão configurado é \`anchor.hm64.org:43383\`; os campos de host e porta são configuráveis. A disponibilidade atual do serviço público precisa ser verificada no teste real.
 - A primeira implementação suporta um Link por instância do jogo e até quatro instâncias/participantes na mesma sala. Ao ativar online, as portas locais 1–3 são reservadas para participantes remotos; multiplayer local misturado com jogadores online ainda não está suportado.
-- O cliente anuncia a versão de protocolo `o4t-proto-2` junto ao hash do Shipwright; o filtro de compatibilidade do Anchor impede que builds com protocolos diferentes troquem snapshots. O relay pode ser substituído por uma instância Anchor compatível. Não é necessário criar um servidor dedicado para cada partida.
+- O cliente anuncia a versão de protocolo `o4t-proto-2` junto ao hash do Shipwright; cada cliente verifica a versão dos participantes antes de aceitar snapshots, impedindo que builds com formatos diferentes tentem sincronizar. O relay pode ser substituído por uma instância Anchor compatível. Não é necessário criar um servidor dedicado para cada partida.
 
 ## Configuração experimental
 
@@ -37,7 +37,7 @@ O mod local precisa estar ativado e todos os participantes precisam usar builds 
 
 ## Limites atuais — não declarar como recursos concluídos
 
-- O fluxo de conexão, handshake, lista de participantes e envio/recepção de snapshots está codificado, mas ainda precisa de teste ponta a ponta com duas ou mais instâncias Shipwright.
+- O fluxo de conexão, handshake, lista de participantes e envio/recepção de snapshots está codificado. O cliente tenta novamente com intervalo de 1 segundo, faz envio completo de mensagens TCP e limita filas/buffer; ainda precisa de teste ponta a ponta com duas ou mais instâncias Shipwright.
 - O avatar remoto já recebe pose esquelética e dados básicos de equipamento/modelo. Efeitos de itens, mira, ações contextuais, animações de efeitos e sincronização de movimento especial ainda não estão completos.
 - Agarrar/carregar/arremessar entre jogadores remotos ainda não é sincronizado. O núcleo evita selecionar um jogador remoto como alvo de interação local para não criar estados divergentes.
 - Não há PvP online, combate sincronizado, dano, sincronização de inventário, flags da campanha, diálogos, cutscenes, salvamento ou autoridade de transição de cenas.
