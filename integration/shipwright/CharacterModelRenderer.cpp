@@ -1,0 +1,248 @@
+#include "CharacterModelRenderer.hpp"
+
+#include "soh/Enhancements/game-interactor/GameInteractor.h"
+#include "soh/ResourceManagerHelpers.h"
+#include "soh/ShipInit.hpp"
+
+#include <libultraship/bridge/consolevariablebridge.h>
+
+extern "C" {
+#include "z64.h"
+#include "macros.h"
+#include "functions.h"
+}
+
+#include <array>
+#include <cmath>
+#include <cstdarg>
+#include <cstddef>
+#include <cstdint>
+#include <utility>
+
+namespace Ocarina4Time {
+namespace {
+
+#define CVAR_PARTY_PARTS_ENABLED CVAR_ENHANCEMENT("Ocarina4TimePartsEnabled")
+
+constexpr std::size_t kPlayerAppearanceSlots = 4U;
+constexpr float kPi = 3.14159265358979323846F;
+constexpr float kRadiansToBinaryAngle = 32768.0F / kPi;
+
+party::CharacterPartCatalog sCharacterPartCatalog{};
+std::array<party::CharacterAppearance, kPlayerAppearanceSlots> sAppearances{};
+std::array<party::CharacterAssembly, kPlayerAppearanceSlots> sAssemblies{};
+std::array<party::CharacterAge, kPlayerAppearanceSlots> sAges{};
+std::array<bool, kPlayerAppearanceSlots> sAppearanceValid{};
+
+s16 RadiansToBinaryAngle(float radians) {
+    const float wrapped = std::remainder(radians, 2.0F * kPi);
+    return static_cast<s16>(std::lround(wrapped * kRadiansToBinaryAngle));
+}
+
+s32 GetPlayerLimbIndex(party::CharacterAttachmentPoint attachment) {
+    switch (attachment) {
+        case party::CharacterAttachmentPoint::Head:
+            return PLAYER_LIMB_HEAD;
+        case party::CharacterAttachmentPoint::Hat:
+            return PLAYER_LIMB_HAT;
+        case party::CharacterAttachmentPoint::UpperTorso:
+            return PLAYER_LIMB_UPPER;
+        case party::CharacterAttachmentPoint::Waist:
+            return PLAYER_LIMB_WAIST;
+        case party::CharacterAttachmentPoint::LeftShoulder:
+            return PLAYER_LIMB_L_SHOULDER;
+        case party::CharacterAttachmentPoint::LeftForearm:
+            return PLAYER_LIMB_L_FOREARM;
+        case party::CharacterAttachmentPoint::LeftHand:
+            return PLAYER_LIMB_L_HAND;
+        case party::CharacterAttachmentPoint::RightShoulder:
+            return PLAYER_LIMB_R_SHOULDER;
+        case party::CharacterAttachmentPoint::RightForearm:
+            return PLAYER_LIMB_R_FOREARM;
+        case party::CharacterAttachmentPoint::RightHand:
+            return PLAYER_LIMB_R_HAND;
+        case party::CharacterAttachmentPoint::LeftThigh:
+            return PLAYER_LIMB_L_THIGH;
+        case party::CharacterAttachmentPoint::LeftShin:
+            return PLAYER_LIMB_L_SHIN;
+        case party::CharacterAttachmentPoint::LeftFoot:
+            return PLAYER_LIMB_L_FOOT;
+        case party::CharacterAttachmentPoint::RightThigh:
+            return PLAYER_LIMB_R_THIGH;
+        case party::CharacterAttachmentPoint::RightShin:
+            return PLAYER_LIMB_R_SHIN;
+        case party::CharacterAttachmentPoint::RightFoot:
+            return PLAYER_LIMB_R_FOOT;
+        case party::CharacterAttachmentPoint::Back:
+            return PLAYER_LIMB_SHEATH;
+        case party::CharacterAttachmentPoint::Front:
+            return PLAYER_LIMB_TORSO;
+        case party::CharacterAttachmentPoint::Count:
+        default:
+            return -1;
+    }
+}
+
+bool BuildCharacterLimbDisplayList(PlayState* play,
+                                   s32 limbIndex,
+                                   Gfx* originalDisplayList,
+                                   Gfx** outputDisplayList) {
+    if (play == nullptr || outputDisplayList == nullptr || !sAppearanceValid[0]) {
+        return false;
+    }
+
+    const party::CharacterAssembly& assembly = sAssemblies[0];
+    std::array<const party::ResolvedCharacterMesh*, party::kCharacterPartSlotCount> selected{};
+    std::array<Gfx*, party::kCharacterPartSlotCount> donorDisplayLists{};
+    std::size_t selectedCount = 0U;
+    std::size_t loadedCount = 0U;
+    bool replaceOriginal = false;
+
+    for (const party::ResolvedCharacterMesh& mesh : assembly.meshes) {
+        if (GetPlayerLimbIndex(mesh.targetAttachment) != limbIndex ||
+            selectedCount >= selected.size()) {
+            continue;
+        }
+
+        Gfx* donor = ResourceMgr_LoadGfxByName(mesh.sourceDisplayListPath.c_str());
+        if (donor == nullptr) {
+            continue;
+        }
+
+        selected[selectedCount] = &mesh;
+        donorDisplayLists[selectedCount] = donor;
+        replaceOriginal = replaceOriginal || mesh.replaceTargetLimb;
+        ++selectedCount;
+        ++loadedCount;
+    }
+
+    if (loadedCount == 0U) {
+        return false;
+    }
+
+    const bool drawOriginal = originalDisplayList != nullptr && !replaceOriginal;
+    const std::size_t commandCount = (drawOriginal ? 1U : 0U) + (loadedCount * 3U) + 1U;
+    auto* wrapper = static_cast<Gfx*>(Graph_Alloc(
+        play->state.gfxCtx, commandCount * sizeof(Gfx)));
+    if (wrapper == nullptr) {
+        return false;
+    }
+
+    Gfx* cursor = wrapper;
+    if (drawOriginal) {
+        gSPDisplayList(cursor++, originalDisplayList);
+    }
+
+    for (std::size_t index = 0U; index < selectedCount; ++index) {
+        const party::ResolvedCharacterMesh& mesh = *selected[index];
+        auto* transform = static_cast<Mtx*>(Graph_Alloc(play->state.gfxCtx, sizeof(Mtx)));
+        if (transform == nullptr) {
+            continue;
+        }
+
+        Matrix_Push();
+        Matrix_Translate(mesh.fit.translation.x,
+                         mesh.fit.translation.y,
+                         mesh.fit.translation.z,
+                         MTXMODE_NEW);
+        Matrix_RotateZYX(RadiansToBinaryAngle(mesh.fit.rotationRadians.x),
+                         RadiansToBinaryAngle(mesh.fit.rotationRadians.y),
+                         RadiansToBinaryAngle(mesh.fit.rotationRadians.z),
+                         MTXMODE_APPLY);
+        Matrix_Scale(mesh.fit.scale.x, mesh.fit.scale.y, mesh.fit.scale.z, MTXMODE_APPLY);
+        MATRIX_TOMTX(transform);
+        Matrix_Pop();
+
+        // The limb's native joint matrix is already active when this wrapper
+        // executes. Push+multiply applies the donor fit in that local space.
+        gSPMatrix(cursor++, transform, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_PUSH);
+        gSPDisplayList(cursor++, donorDisplayLists[index]);
+        gSPPopMatrix(cursor++, G_MTX_MODELVIEW);
+    }
+
+    gSPEndDisplayList(cursor);
+    *outputDisplayList = wrapper;
+    return true;
+}
+
+void RegisterCharacterModelRenderer() {
+    REGISTER_VB_SHOULD(VB_PLAYER_OVERRIDE_LIMB_DRAW, {
+        if (CVarGetInteger(CVAR_PARTY_PARTS_ENABLED, 0) == 0) {
+            return;
+        }
+
+        const s32 limbIndex = va_arg(args, s32);
+        Gfx** displayList = va_arg(args, Gfx**);
+        Player* player = static_cast<Player*>(va_arg(args, void*));
+        PlayState* play = va_arg(args, PlayState*);
+
+        // The secondary coop actors currently draw through CoopAvatarActor and
+        // do not pass through Player_DrawImpl; keep this hook scoped to Link.
+        if (player == nullptr || play == nullptr || player != GET_PLAYER(play) ||
+            displayList == nullptr || !sAppearanceValid[0]) {
+            return;
+        }
+
+        Gfx* replacement = nullptr;
+        if (BuildCharacterLimbDisplayList(play, limbIndex, *displayList, &replacement)) {
+            *displayList = replacement;
+        }
+    });
+}
+
+static RegisterShipInitFunc sCharacterModelRendererInit(RegisterCharacterModelRenderer);
+
+} // namespace
+
+bool RegisterCharacterPartDefinition(party::CharacterPartDefinition definition) {
+    if (!sCharacterPartCatalog.RegisterPart(std::move(definition))) {
+        return false;
+    }
+
+    for (std::size_t playerSlot = 0U; playerSlot < kPlayerAppearanceSlots; ++playerSlot) {
+        if (!sAppearanceValid[playerSlot]) {
+            continue;
+        }
+
+        party::CharacterAssembly updatedAssembly{};
+        if (party::BuildCharacterAssembly(sAppearances[playerSlot], sAges[playerSlot],
+                                          sCharacterPartCatalog, updatedAssembly)) {
+            sAssemblies[playerSlot] = std::move(updatedAssembly);
+        } else {
+            sAppearanceValid[playerSlot] = false;
+            sAssemblies[playerSlot].meshes.clear();
+        }
+    }
+
+    return true;
+}
+
+bool SetPlayerCharacterAppearance(std::uint8_t playerSlot,
+                                  const party::CharacterAppearance& appearance,
+                                  party::CharacterAge age) {
+    if (playerSlot >= kPlayerAppearanceSlots) {
+        return false;
+    }
+
+    party::CharacterAssembly candidate{};
+    if (!party::BuildCharacterAssembly(appearance, age, sCharacterPartCatalog, candidate)) {
+        return false;
+    }
+
+    sAppearances[playerSlot] = appearance;
+    sAges[playerSlot] = age;
+    sAssemblies[playerSlot] = std::move(candidate);
+    sAppearanceValid[playerSlot] = true;
+    return true;
+}
+
+void ClearCharacterModelCustomizations() {
+    sCharacterPartCatalog.Clear();
+    for (std::size_t playerSlot = 0U; playerSlot < kPlayerAppearanceSlots; ++playerSlot) {
+        sAppearances[playerSlot] = {};
+        sAssemblies[playerSlot].meshes.clear();
+        sAppearanceValid[playerSlot] = false;
+    }
+}
+
+} // namespace Ocarina4Time
