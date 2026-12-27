@@ -86,3 +86,14 @@ O movimento foi separado em `party::BuildShipwrightMovementCommand`, que mapeia 
 O arquivo de integração ainda precisa ser incluído no target C++ do fork Shipwright. `CoopAvatarActor_Sync(play, partyRuntime)` deve ser chamado na thread do jogo depois de `PartyRuntime::Tick()`. Ainda não há ligação automática ao loop do upstream; nem o fork foi compilado nem o ator foi validado em jogo.
 
 O ator inicial representa somente um avatar auxiliar. Inventário, itens, combate, câmeras reais, viewports, tela dividida e PvP no engine continuam pendentes.
+
+
+## Bridge automático do runtime (0.11.0)
+
+Foi adicionado `integration/shipwright/PartyRuntimeBridge.cpp`. Ele se registra por `RegisterShipInitFunc` e instala o hook `GameInteractor::OnGameFrameUpdate`. A cada frame ativo, obtém `Ship::Context::GetControlDeck()`, faz cast para `LUS::ControlDeck`, lê a janela por `GetWidth()/GetHeight()`, chama `PartyRuntime::Tick()` e sincroniza os atores cooperativos.
+
+A ativação é `gEnhancements.Ocarina4TimeEnabled` (padrão 0, desligado). O modo de exibição é `gEnhancements.Ocarina4TimeDisplayMode`: 0 = tela dividida, 1 = tela única. A interface de opções ainda está pendente.
+
+A identidade agora é fixa por porta física: jogador 0 corresponde à porta 0, jogador 1 à porta 1 etc. A porta 0 é registrada automaticamente e preserva Start para o pause vanilla; portas 1–3 entram com Start e o botão é consumido apenas nelas. Isso corrige a situação anterior em que o primeiro controle secundário poderia ocupar o slot do Link original.
+
+Como o hook é executado ao final do update atual do jogo, o input de jogador secundário é aplicado no próximo update do ator, com latência de até um frame. O bridge e o ator ainda precisam ser adicionados ao target C++ do fork e testados em jogo; não foi executada uma build completa do Shipwright nesta etapa.
