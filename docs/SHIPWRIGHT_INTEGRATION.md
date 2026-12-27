@@ -1,6 +1,6 @@
 # Integração com Shipwright
 
-## Estado da integração 0.11.1
+## Estado da integração 0.12.0
 
 O núcleo C++17 já contém lobby, associação de controles, contextos de jogador, poses de câmera e seleção entre tela única ou tela dividida. A integração experimental com o engine agora está em `integration/shipwright` e possui três partes:
 
@@ -41,6 +41,12 @@ A porta 0 é automaticamente associada ao jogador 0 quando está conectada, sem 
 
 Ao desconectar uma porta, o contexto correspondente é removido e o ator auxiliar daquele jogador é destruído. Ao desligar o bridge, o runtime é resetado e os avatares secundários são removidos.
 
+## Interações de grupo
+
+Os botões configurados em `InputBindings` para agarrar e arremessar são processados no `PartyRuntime`. O núcleo procura o avatar secundário elegível mais próximo no alcance de 80 unidades, marca a relação de transporte e atualiza a posição do passageiro à frente e acima do portador. A ação de arremessar aplica impulso na direção do portador. O adaptador do ator converte a velocidade de mundo por segundo em valores por frame e deixa gravidade/chão para `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`.
+
+O Link real (jogador 0) pode ser o portador, mas não é selecionado como passageiro; isso evita teletransportar ou sobrescrever a máquina de estados principal do jogo. Jogadores secundários podem carregar uns aos outros. Ao desconectar qualquer participante, o runtime remove as relações de transporte inválidas. As ações não causam dano e não alteram a vida.
+
 ## Limites atuais
 
 O ator auxiliar é uma primeira etapa visual/de movimento, não um segundo Link com gameplay completo. As seguintes partes continuam pendentes:
@@ -51,6 +57,7 @@ O ator auxiliar é uma primeira etapa visual/de movimento, não um segundo Link 
 - Câmeras reais independentes, viewports, scissor e composição do renderer.
 - Opções visuais e persistência no menu de configurações.
 - Política cooperativa para transições de sala, diálogos, cutscenes, pause, checkpoints e salvamento.
+- Verificação in-game de agarrar/carregar/arremessar com portas 0–3 e cenas com diferentes alturas de chão.
 - Compilação integrada do fork e validação manual com dois ou mais controles.
 
 Não declarar multiplayer funcional até compilar o fork, executar o jogo e verificar que o Link principal permanece intacto e que o ator auxiliar responde exclusivamente ao seu próprio controle.
