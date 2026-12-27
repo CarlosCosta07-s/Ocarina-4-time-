@@ -62,7 +62,9 @@ void ProcessPartyInteractions(PlayerContextRegistry& contexts) {
         for (const PlayerState& candidate : players) {
             // Slot 0 is the real Shipwright Link. It may carry secondary avatars,
             // but is not moved by the auxiliary actor system or selected as a target.
-            if (candidate.id == 0U || candidate.id == carrier.id ||
+            const PlayerContext* candidateContext = contexts.Get(candidate.id);
+            if (candidateContext == nullptr || candidateContext->remote ||
+                candidate.id == 0U || candidate.id == carrier.id ||
                 candidate.motion != PlayerMotion::Free || candidate.carrying.has_value() ||
                 candidate.carriedBy.has_value()) {
                 continue;
