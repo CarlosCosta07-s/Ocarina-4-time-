@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 extern "C" {
 #include "variables.h"
@@ -428,10 +429,14 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
     ImGui::TextWrapped("Split screen gives each player an independent view. Single shared screen uses one shared view; final camera and viewport presentation still needs in-game validation.");
 
     ImGui::TextWrapped("Character tunics are edited inside the game. Open the pause screen and press C-Down to show or hide the Ocarina 4 Time appearance panel.");
-    CVarCheckbox("Enable experimental modular Link parts##O4TModularParts",
-                 CVAR_PARTY_PARTS_ENABLED,
-                 CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
-                     .Tooltip("Applies registered, calibrated donor meshes to the main Link model. Disabled by default."));
+    const bool modularPartsChanged =
+        CVarCheckbox("Enable experimental modular Link parts##O4TModularParts",
+                     CVAR_PARTY_PARTS_ENABLED,
+                     CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
+                         .Tooltip("Applies registered, calibrated donor meshes to the main Link model. Disabled by default."));
+    if (modularPartsChanged) {
+        SaveSettings();
+    }
     ImGui::TextWrapped(
         "Modular model parts are experimental and kept in memory for this game session. The current renderer only "
         "covers the main Link actor; local coop avatars still need their own draw adapter.");
