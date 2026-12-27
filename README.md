@@ -98,3 +98,5 @@ Esse subdiretório anexa o núcleo e os adaptadores ao target `soh` sem precisar
 - Shipwright: https://github.com/HarbourMasters/Shipwright
 - Guia de modding: https://github.com/HarbourMasters/Shipwright/blob/develop/docs/MODDING.md
 - Guia de build: https://github.com/HarbourMasters/Shipwright/blob/develop/docs/BUILDING.md
+
+- O painel `Network → Ocarina 4 Time` configura a sessão local/online e exibe o estado da ligação com Anchor.
