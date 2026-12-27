@@ -1,6 +1,7 @@
 #include "InGameCharacterMenu.hpp"
 
 #include "libu64/gfxprint.h"
+#include "functions.h"
 
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <ship/Context.h>
