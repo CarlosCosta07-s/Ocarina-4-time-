@@ -65,45 +65,63 @@ Vec3 RotateEulerXYZ(const Vec3& value, const Vec3& rotation) {
     };
 }
 
-bool GetRotatedBoundsExtent(const CharacterBounds& bounds,
-                            const Vec3& rotation,
-                            Vec3& rotatedExtent) {
-    Vec3 minimum{
-        std::numeric_limits<float>::max(),
-        std::numeric_limits<float>::max(),
-        std::numeric_limits<float>::max(),
-    };
-    Vec3 maximum{
-        std::numeric_limits<float>::lowest(),
-        std::numeric_limits<float>::lowest(),
-        std::numeric_limits<float>::lowest(),
-    };
-
-    for (unsigned int corner = 0U; corner < 8U; ++corner) {
-        const Vec3 sourceCorner{
-            (corner & 1U) != 0U ? bounds.maximum.x : bounds.minimum.x,
-            (corner & 2U) != 0U ? bounds.maximum.y : bounds.minimum.y,
-            (corner & 4U) != 0U ? bounds.maximum.z : bounds.minimum.z,
-        };
-        const Vec3 rotated = RotateEulerXYZ(sourceCorner, rotation);
-        if (!IsFiniteVec3(rotated)) {
-            return false;
-        }
-        minimum.x = std::min(minimum.x, rotated.x);
-        minimum.y = std::min(minimum.y, rotated.y);
-        minimum.z = std::min(minimum.z, rotated.z);
-        maximum.x = std::max(maximum.x, rotated.x);
-        maximum.y = std::max(maximum.y, rotated.y);
-        maximum.z = std::max(maximum.z, rotated.z);
+bool GetMaximumContainedScale(const CharacterBounds& sourceBounds,
+                                const CharacterBounds& targetBounds,
+                                const Vec3& sourceAnchor,
+                                const Vec3& targetAnchor,
+                                const Vec3& rotation,
+                                float& maximumScale) {
+    const bool targetAnchorInside =
+        targetAnchor.x >= targetBounds.minimum.x && targetAnchor.x <= targetBounds.maximum.x &&
+        targetAnchor.y >= targetBounds.minimum.y && targetAnchor.y <= targetBounds.maximum.y &&
+        targetAnchor.z >= targetBounds.minimum.z && targetAnchor.z <= targetBounds.maximum.z;
+    if (!targetAnchorInside) {
+        return false;
     }
 
-    rotatedExtent = {
-        maximum.x - minimum.x,
-        maximum.y - minimum.y,
-        maximum.z - minimum.z,
-    };
-    return IsFiniteVec3(rotatedExtent) && rotatedExtent.x > kMinimumExtent &&
-           rotatedExtent.y > kMinimumExtent && rotatedExtent.z > kMinimumExtent;
+    float allowedScale = std::numeric_limits<float>::max();
+    for (unsigned int corner = 0U; corner < 8U; ++corner) {
+        const Vec3 sourceCorner{
+            (corner & 1U) != 0U ? sourceBounds.maximum.x : sourceBounds.minimum.x,
+            (corner & 2U) != 0U ? sourceBounds.maximum.y : sourceBounds.minimum.y,
+            (corner & 4U) != 0U ? sourceBounds.maximum.z : sourceBounds.minimum.z,
+        };
+        const Vec3 sourceOffset{
+            sourceCorner.x - sourceAnchor.x,
+            sourceCorner.y - sourceAnchor.y,
+            sourceCorner.z - sourceAnchor.z,
+        };
+        const Vec3 rotatedOffset = RotateEulerXYZ(sourceOffset, rotation);
+        if (!IsFiniteVec3(rotatedOffset)) {
+            return false;
+        }
+
+        const float values[] = {rotatedOffset.x, rotatedOffset.y, rotatedOffset.z};
+        const float minimumMargins[] = {
+            targetAnchor.x - targetBounds.minimum.x,
+            targetAnchor.y - targetBounds.minimum.y,
+            targetAnchor.z - targetBounds.minimum.z,
+        };
+        const float maximumMargins[] = {
+            targetBounds.maximum.x - targetAnchor.x,
+            targetBounds.maximum.y - targetAnchor.y,
+            targetBounds.maximum.z - targetAnchor.z,
+        };
+
+        for (std::size_t axis = 0U; axis < 3U; ++axis) {
+            if (values[axis] > kMinimumExtent) {
+                allowedScale = std::min(allowedScale, maximumMargins[axis] / values[axis]);
+            } else if (values[axis] < -kMinimumExtent) {
+                allowedScale = std::min(allowedScale, minimumMargins[axis] / -values[axis]);
+            }
+        }
+    }
+
+    if (!IsFinite(allowedScale) || allowedScale <= 0.0F) {
+        return false;
+    }
+    maximumScale = allowedScale;
+    return true;
 }
 
 std::uint8_t GetAgeMask(CharacterAge age) {
