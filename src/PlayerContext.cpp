@@ -106,6 +106,12 @@ void PlayerContextRegistry::SyncRemote(const OnlineSession& onlineSession, int o
         context.input = {};
         context.input.playerId = playerId;
         context.player = remote->player;
+        context.hasRemoteVisual = remote->hasVisualState;
+        if (remote->hasVisualState) {
+            context.remoteVisual = remote->visual;
+        } else {
+            context.remoteVisual = {};
+        }
     }
 
     mActiveCount = 0;
