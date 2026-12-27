@@ -30,15 +30,15 @@ O mod local precisa estar ativado e todos os participantes precisam usar builds 
 - \`HANDSHAKE\`: entrada no relay Anchor com sala isolada e metadados do cliente.
 - \`ALL_CLIENT_STATE\`: identificação da lista de participantes e atribuição dos slots remotos 1–3.
 - \`O4T_PLAYER_STATE\`: snapshot periódico do Link local para os demais participantes.
-- Cada snapshot inclui sequência, cena, sala, entrada, posição, velocidade e orientação.
+- Cada snapshot inclui sequência, cena, sala, entrada, posição, velocidade e orientação, idade do Link, 24 rotações do esqueleto, deslocamento anterior, rotação do braço superior e dados de equipamento/modelo.
 - O bridge publica snapshots a cada dois frames de jogo (aproximadamente 30 Hz em uma execução estável a 60 Hz).
 - O núcleo valida os snapshots, descarta sequências repetidas/antigas, rejeita valores numéricos inválidos e expira um participante após 5 segundos sem atualização.
-- O ator auxiliar usa o snapshot remoto para posicionar e suavizar o avatar. Em uma diferença de posição grande, ele reposiciona diretamente para evitar perseguir um estado antigo.
+- O ator auxiliar usa o snapshot remoto para posicionar e suavizar o avatar. A pose esquelética recebida é aplicada diretamente, sem avançar uma animação local por cima dela; dados de equipamento e grupo de modelo também são aplicados. Em uma diferença de posição grande, ele reposiciona diretamente para evitar perseguir um estado antigo.
 
 ## Limites atuais — não declarar como recursos concluídos
 
 - O fluxo de conexão, handshake, lista de participantes e envio/recepção de snapshots está codificado, mas ainda precisa de teste ponta a ponta com duas ou mais instâncias Shipwright.
-- O avatar remoto usa animação-base e suavização de posição; ainda não recebe o conjunto completo de animações, itens, equipamentos, mira ou ações contextuais.
+- O avatar remoto já recebe pose esquelética e dados básicos de equipamento/modelo. Efeitos de itens, mira, ações contextuais, animações de efeitos e sincronização de movimento especial ainda não estão completos.
 - Agarrar/carregar/arremessar entre jogadores remotos ainda não é sincronizado. O núcleo evita selecionar um jogador remoto como alvo de interação local para não criar estados divergentes.
 - Não há PvP online, combate sincronizado, dano, sincronização de inventário, flags da campanha, diálogos, cutscenes, salvamento ou autoridade de transição de cenas.
 - A aceitação de snapshots atualmente exige que cena e sala coincidam. Transições coordenadas entre áreas ainda não foram implementadas.
