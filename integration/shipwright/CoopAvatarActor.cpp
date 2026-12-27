@@ -132,10 +132,42 @@ void ApplyAvatarAnimation(PlayState* play, Player* player, std::uint8_t playerId
             animation = sAvatarIdleAnimations[playerId];
             break;
         case AvatarAnimationMode::Walk:
-            animation = reinterpret_cast<LinkAnimationHeader*>(gPlayerAnim_link_normal_walk);
+            switch (player->modelAnimType) {
+                case PLAYER_ANIMTYPE_0:
+                case PLAYER_ANIMTYPE_4:
+                case PLAYER_ANIMTYPE_5:
+                    animation = reinterpret_cast<LinkAnimationHeader*>(gPlayerAnim_link_normal_walk_free);
+                    break;
+                case PLAYER_ANIMTYPE_1:
+                case PLAYER_ANIMTYPE_2:
+                    animation = reinterpret_cast<LinkAnimationHeader*>(gPlayerAnim_link_normal_walk);
+                    break;
+                case PLAYER_ANIMTYPE_3:
+                    animation = reinterpret_cast<LinkAnimationHeader*>(gPlayerAnim_link_fighter_walk_long);
+                    break;
+                default:
+                    break;
+            }
             break;
         case AvatarAnimationMode::Run:
-            animation = reinterpret_cast<LinkAnimationHeader*>(gPlayerAnim_link_normal_run);
+            switch (player->modelAnimType) {
+                case PLAYER_ANIMTYPE_0:
+                case PLAYER_ANIMTYPE_4:
+                case PLAYER_ANIMTYPE_5:
+                    animation = reinterpret_cast<LinkAnimationHeader*>(gPlayerAnim_link_normal_run_free);
+                    break;
+                case PLAYER_ANIMTYPE_1:
+                    animation = reinterpret_cast<LinkAnimationHeader*>(gPlayerAnim_link_fighter_run);
+                    break;
+                case PLAYER_ANIMTYPE_2:
+                    animation = reinterpret_cast<LinkAnimationHeader*>(gPlayerAnim_link_normal_run);
+                    break;
+                case PLAYER_ANIMTYPE_3:
+                    animation = reinterpret_cast<LinkAnimationHeader*>(gPlayerAnim_link_fighter_run_long);
+                    break;
+                default:
+                    break;
+            }
             break;
     }
     if (animation == nullptr) {
