@@ -75,6 +75,10 @@ void DrawCharacterModelExplorer() {
                            "The result reached the configured candidate cap.");
     }
     ImGui::TextWrapped("%s", scan.statusMessage.c_str());
+    if (scan.boundsBudgetExhausted) {
+        ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f),
+                           "Some geometry bounds were skipped after the scan safety budget was reached.");
+    }
 
     ImGui::SeparatorText("Articulated skeletons");
     if (scan.skeletons.empty()) {
@@ -133,6 +137,16 @@ void DrawCharacterModelExplorer() {
                 if (!limb.secondaryDisplayListPath.empty()) {
                     ImGui::TextDisabled("Secondary mesh: %s", limb.secondaryDisplayListPath.c_str());
                 }
+                if (limb.vertexBounds.IsValid()) {
+                    const auto& bounds = limb.vertexBounds;
+                    ImGui::TextDisabled(
+                        "Bounds %s | %zu vertices | X %.1f..%.1f Y %.1f..%.1f Z %.1f..%.1f",
+                        limb.vertexBoundsComplete ? "complete" : "partial", bounds.vertexCount,
+                        bounds.minimum.x, bounds.maximum.x, bounds.minimum.y, bounds.maximum.y,
+                        bounds.minimum.z, bounds.maximum.z);
+                } else if (limb.hasDisplayList) {
+                    ImGui::TextDisabled("Vertex bounds unavailable or not safely resolvable.");
+                }
             }
         }
         ImGui::EndChild();
@@ -175,11 +189,21 @@ void DrawCharacterModelExplorer() {
         ImGui::Text("Custom asset: %s", mesh.isCustomAsset ? "yes" : "no");
         ImGui::Text("Referenced by skeleton: %s",
                     mesh.referencedBySkeleton ? "yes (rig member)" : "no (loose resource)");
+        if (mesh.vertexBounds.IsValid()) {
+            const auto& bounds = mesh.vertexBounds;
+            ImGui::Text(
+                "Bounds %s | %zu vertices | X %.1f..%.1f Y %.1f..%.1f Z %.1f..%.1f",
+                mesh.vertexBoundsComplete ? "complete" : "partial", bounds.vertexCount,
+                bounds.minimum.x, bounds.maximum.x, bounds.minimum.y, bounds.maximum.y,
+                bounds.minimum.z, bounds.maximum.z);
+        } else {
+            ImGui::TextDisabled("Vertex bounds unavailable or not safely resolvable.");
+        }
         ImGui::TextWrapped("Resource: %s", mesh.resourcePath.c_str());
         ImGui::TextWrapped(
             "A display list may belong to a skeleton, scenery object or visual effect; finding it does not prove it is "
-            "a character part. Consider it for rigid accessories or armor only after its geometry, bounds, orientation "
-            "and attachment point have been inspected and calibrated.");
+            "a character part. The bounds above are measured from resolvable OTR vertex loads; legacy segmented "
+            "references may be incomplete. Inspect geometry, orientation and attachment point before classifying it.");
     }
 }
 
