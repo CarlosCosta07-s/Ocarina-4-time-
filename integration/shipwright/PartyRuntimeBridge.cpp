@@ -711,6 +711,7 @@ void RegisterHooks() {
     });
     COND_HOOK(OnPlayDrawEnd, true, []() {
         CoopAvatarActor_EndAppearanceDraw(gPlayState);
+        ResetInGameCharacterMenu();
     });
     COND_HOOK(OnKaleidoscopeUpdate, true, [](std::int16_t inDungeonScene) {
         (void)inDungeonScene;
