@@ -26,7 +26,7 @@ O adaptador lê `GetPads()` e `GetControllerBits()` do ControlDeck. O núcleo pe
 6. Atualização dos rigs de câmera individuais e, quando necessário, da câmera compartilhada.
 7. Retorno dos eventos de sessão, inputs, quantidade de jogadores e proprietário das ações globais.
 
-`TickPads()` oferece o mesmo fluxo para plataformas ou testes que já tenham snapshots em `ControllerPadArray`.
+`TickPads()` oferece o mesmo fluxo para plataformas ou testes que já tenham snapshots em `ControllerPadArray`. Quando `SetOnlineControlsReserved(true)` está ativo, os pads 1–3 são ignorados desde a fase de conexão, antes de a sessão online existir; o slot 0 continua sendo Link. Desativar a reserva devolve os três pads ao lobby local.
 
 ## Escolha do modo de tela
 
