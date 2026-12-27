@@ -62,6 +62,31 @@ int main() {
     assert(std::fabs(assembly.meshes[0].fit.rotationRadians.y) < 0.0001F);
 
     CharacterFitTransform fit{};
+    CharacterPartMeshFragment generatedFragment{};
+    const CharacterPartMeshFragment sourceFragment = MakeHeadPart().meshes[0];
+    assert(CreateCharacterPartMeshFragment(
+        7U, CharacterAttachmentPoint::UpperTorso,
+        sourceFragment.sourceBounds, sourceFragment.targetBounds,
+        sourceFragment.sourceAnchor, sourceFragment.targetAnchor,
+        sourceFragment.rotationOffsetRadians, generatedFragment));
+    assert(generatedFragment.sourceLimbIndex == 7U);
+    assert(generatedFragment.targetAttachment == CharacterAttachmentPoint::UpperTorso);
+    assert(std::fabs(generatedFragment.sourceBounds.maximum.y -
+                     sourceFragment.sourceBounds.maximum.y) < 0.0001F);
+
+    CharacterPartMeshFragment unchangedFragment = generatedFragment;
+    assert(!CreateCharacterPartMeshFragment(
+        0U, CharacterAttachmentPoint::Head,
+        sourceFragment.sourceBounds, sourceFragment.targetBounds,
+        sourceFragment.sourceAnchor, sourceFragment.targetAnchor,
+        sourceFragment.rotationOffsetRadians, generatedFragment));
+    assert(generatedFragment.sourceLimbIndex == unchangedFragment.sourceLimbIndex);
+    assert(!CreateCharacterPartMeshFragment(
+        7U, CharacterAttachmentPoint::Count,
+        sourceFragment.sourceBounds, sourceFragment.targetBounds,
+        sourceFragment.sourceAnchor, sourceFragment.targetAnchor,
+        sourceFragment.rotationOffsetRadians, generatedFragment));
+
     CharacterPartMeshFragment rotatedFragment = MakeHeadPart().meshes[0];
     rotatedFragment.sourceAnchor = {10.0F, 4.0F, 0.0F};
     rotatedFragment.targetAnchor = {0.0F, 10.0F, 0.0F};
