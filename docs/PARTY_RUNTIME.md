@@ -1,6 +1,6 @@
 # PartyRuntime
 
-`party::PartyRuntime` é o ponto único de entrada do núcleo para processar um frame de multiplayer local. A partir da versão 0.8.0, ele também mantém a escolha de apresentação entre tela única e tela dividida. Na versão 0.12.0, passou a processar as ações de agarrar/carregar/arremessar a partir dos botões individuais.
+`party::PartyRuntime` é o ponto único de entrada do núcleo para processar um frame de multiplayer local. A partir da versão 0.8.0, ele também mantém a escolha de apresentação entre tela única e tela dividida. Na versão 0.12.0, passou a processar as ações de agarrar/carregar/arremessar a partir dos botões individuais. Na versão 0.12.1, o alvo precisa estar dentro do alcance horizontal de 80 unidades e a diferença vertical não pode exceder 64 unidades.
 
 ## Uso com Shipwright
 
@@ -22,7 +22,7 @@ O adaptador lê `GetPads()` e `GetControllerBits()` do ControlDeck. O núcleo pe
 2. Entrada de novos jogadores por Start e remoção de portas desconectadas.
 3. Conversão dos snapshots em `PlayerFrameInput` por slot.
 4. Sincronização de `PlayerContextRegistry` e viewports.
-5. Processamento de agarrar/arremessar, escolha do alvo elegível mais próximo, atualização do passageiro e saneamento de vínculos inválidos.
+5. Processamento de agarrar/arremessar, escolha do alvo elegível mais próximo dentro dos limites horizontal/vertical, atualização do passageiro e saneamento de vínculos inválidos.
 6. Atualização dos rigs de câmera individuais e, quando necessário, da câmera compartilhada.
 7. Retorno dos eventos de sessão, inputs, quantidade de jogadores e proprietário das ações globais.
 
@@ -56,5 +56,6 @@ A API de seleção está implementada no núcleo. O item visual no menu de confi
 - `Tick()` deve ser chamado uma vez por frame; chamadas duplicadas no mesmo frame fazem a detecção de borda avançar duas vezes.
 - O objeto `PartyRuntime` deve persistir entre frames.
 - A saída de janela minimizada preserva o último viewport válido, mas não suspende lobby, inputs ou câmeras.
+- Valores não finitos de alcance, deslocamento ou impulso são rejeitados; tempos não finitos não avançam a simulação isolada.
 - O runtime processa somente o estado lógico de agarrar/carregar/arremessar; a integração do Shipwright aplica o posicionamento e o impulso aos atores e delega colisão/gravidade ao engine.
 - O runtime não cria atores do Shipwright nem aplica câmera ao renderer. Essas são etapas de integração posteriores.
