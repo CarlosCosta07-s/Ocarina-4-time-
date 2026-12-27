@@ -16,7 +16,8 @@ constexpr float kSharedCameraMaximumDistance = 1800.0F;
 // Values are expressed in OoT world units. Toss speeds are world-units/second;
 // the Shipwright actor adapter converts them to the engine's per-frame values.
 constexpr InteractionRules kRuntimeInteractionRules{
-    80.0F,  // grab range
+    80.0F,  // horizontal grab range
+    64.0F,  // maximum vertical separation
     40.0F,  // carry height
     420.0F, // horizontal toss speed
     720.0F, // vertical toss impulse
@@ -68,9 +69,12 @@ void ProcessPartyInteractions(PlayerContextRegistry& contexts) {
             }
 
             const float dx = candidate.position.x - carrier.position.x;
+            const float dy = std::fabs(candidate.position.y - carrier.position.y);
             const float dz = candidate.position.z - carrier.position.z;
             const float distanceSquared = dx * dx + dz * dz;
-            if (std::isfinite(distanceSquared) && distanceSquared < nearestDistanceSquared) {
+            if (std::isfinite(distanceSquared) && std::isfinite(dy) &&
+                dy <= kRuntimeInteractionRules.grabVerticalRange &&
+                distanceSquared < nearestDistanceSquared) {
                 nearestDistanceSquared = distanceSquared;
                 nearestPlayerId = candidate.id;
             }
