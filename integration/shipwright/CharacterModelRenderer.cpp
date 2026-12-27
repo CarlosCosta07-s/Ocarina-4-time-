@@ -10,6 +10,8 @@ extern "C" {
 #include "z64.h"
 #include "macros.h"
 #include "functions.h"
+#include "variables.h"
+extern SaveContext gSaveContext;
 }
 
 #include <array>
@@ -25,6 +27,7 @@ namespace {
 #define CVAR_PARTY_PARTS_ENABLED CVAR_ENHANCEMENT("Ocarina4TimePartsEnabled")
 
 constexpr std::size_t kPlayerAppearanceSlots = 4U;
+constexpr std::size_t kMaximumFragmentsPerLinkLimb = 64U;
 constexpr float kPi = 3.14159265358979323846F;
 constexpr float kRadiansToBinaryAngle = 32768.0F / kPi;
 
@@ -92,8 +95,8 @@ bool BuildCharacterLimbDisplayList(PlayState* play,
     }
 
     const party::CharacterAssembly& assembly = sAssemblies[0];
-    std::array<Gfx*, party::kCharacterPartSlotCount> donorDisplayLists{};
-    std::array<Mtx*, party::kCharacterPartSlotCount> donorTransforms{};
+    std::array<Gfx*, kMaximumFragmentsPerLinkLimb> donorDisplayLists{};
+    std::array<Mtx*, kMaximumFragmentsPerLinkLimb> donorTransforms{};
     std::size_t selectedCount = 0U;
     bool replaceOriginal = false;
 
@@ -179,6 +182,12 @@ void RegisterCharacterModelRenderer() {
         // do not pass through Player_DrawImpl; keep this hook scoped to Link.
         if (player == nullptr || play == nullptr || player != GET_PLAYER(play) ||
             displayList == nullptr || !sAppearanceValid[0]) {
+            return;
+        }
+
+        const party::CharacterAge liveAge =
+            gSaveContext.linkAge == LINK_AGE_ADULT ? party::CharacterAge::Adult : party::CharacterAge::Child;
+        if (sAges[0] != liveAge) {
             return;
         }
 
