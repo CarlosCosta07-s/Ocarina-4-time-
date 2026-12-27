@@ -46,6 +46,7 @@ std::array<std::uint32_t, party::kMaxLocalPlayers> sRemotePeerIds{};
 bool sWasEnabled = false;
 bool sOnlineStarted = false;
 std::atomic<bool> sOnlineCapacityRejected{false};
+std::atomic<std::uint8_t> sOnlineParticipantCount{0U};
 std::string sOnlineRoomCode{};
 std::string sOnlineHost{};
 std::string sOnlinePlayerName{};
@@ -190,6 +191,7 @@ void ResetOnlineState() {
     sOnlineRelay.Disconnect();
     sOnlineStarted = false;
     sOnlineCapacityRejected = false;
+    sOnlineParticipantCount = 0U;
     sOnlineRoomCode.clear();
     sOnlineHost.clear();
     sOnlinePlayerName.clear();
@@ -229,6 +231,7 @@ void UpdateOnlineRelay() {
 
     if (!sOnlineRelay.IsReady()) {
         sOnlineCapacityRejected = false;
+        sOnlineParticipantCount = 0U;
         if (sPartyRuntime.GetOnlineSession().IsInRoom()) {
             sPartyRuntime.GetOnlineSession().Reset();
             sRemotePeerIds.fill(0U);
@@ -284,6 +287,7 @@ void UpdateOnlineRelay() {
                 online.Reset();
                 sRemotePeerIds.fill(0U);
                 sOnlineCapacityRejected = true;
+                sOnlineParticipantCount = 0U;
                 continue;
             }
 
@@ -413,6 +417,7 @@ void UpdateOnlineRelay() {
             online.RegisterRemotePlayer(playerId, sRemotePeerIds[playerId]);
         }
     }
+    sOnlineParticipantCount = online.GetParticipantCount();
 }
 
 void SendLocalOnlineState() {
@@ -615,8 +620,7 @@ std::uint32_t GetOnlinePeerId() {
 }
 
 std::uint8_t GetOnlineParticipantCount() {
-    const party::OnlineSession& online = sPartyRuntime.GetOnlineSession();
-    return online.IsInRoom() ? online.GetParticipantCount() : 0U;
+    return sOnlineParticipantCount.load();
 }
 
 } // namespace Ocarina4Time
