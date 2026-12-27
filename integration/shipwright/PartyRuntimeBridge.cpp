@@ -472,6 +472,7 @@ void SendLocalOnlineState() {
 
 void ResetAndRemoveAvatars() {
     ResetOnlineState();
+    CoopAvatarActor_ResetMainPlayerInteraction(gPlayState);
     sPartyRuntime.Reset();
     if (gPlayState != nullptr) {
         CoopAvatarActor_Sync(gPlayState, sPartyRuntime);
