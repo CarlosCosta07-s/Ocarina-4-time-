@@ -705,13 +705,18 @@ void TickPartyRuntime() {
 }
 
 void RegisterHooks() {
-    COND_HOOK(OnGameFrameUpdate, true, []() { TickPartyRuntime(); });
+    COND_HOOK(OnGameFrameUpdate, true, []() {
+        if (gPlayState == nullptr ||
+            (gPlayState->pauseCtx.state == 0 && gPlayState->pauseCtx.debugState == 0)) {
+            ResetInGameCharacterMenu();
+        }
+        TickPartyRuntime();
+    });
     COND_HOOK(OnPlayDrawBegin, true, []() {
         CoopAvatarActor_BeginAppearanceDraw(gPlayState, GetAppearanceTunicOverrides());
     });
     COND_HOOK(OnPlayDrawEnd, true, []() {
         CoopAvatarActor_EndAppearanceDraw(gPlayState);
-        ResetInGameCharacterMenu();
     });
     COND_HOOK(OnKaleidoscopeUpdate, true, [](std::int16_t inDungeonScene) {
         (void)inDungeonScene;
