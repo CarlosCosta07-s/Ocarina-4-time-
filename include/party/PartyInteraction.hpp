@@ -8,6 +8,7 @@ namespace party {
 
 struct InteractionRules {
     float grabRange = 1.75F;
+    float grabVerticalRange = 1.25F;
     float carryOffsetY = 1.15F;
     float tossSpeed = 6.5F;
     float tossLift = 4.0F;
