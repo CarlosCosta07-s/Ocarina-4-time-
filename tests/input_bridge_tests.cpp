@@ -31,20 +31,22 @@ int main() {
 
     const SessionEventArray joins = UpdateLocalSession(session, firstSample);
     assert(joins[0].type == SessionEventType::Joined && joins[0].playerId == 0);
-    assert(joins[2].type == SessionEventType::Joined && joins[2].playerId == 1);
+    assert(joins[2].type == SessionEventType::Joined && joins[2].playerId == 2);
     assert(session.GetPlayerCount() == 2);
-    assert((firstSample[0].pressedButtons & 0x00001000U) == 0U);
+    // Player 0 keeps Start for the original pause menu; secondary Start is
+    // consumed as the join gesture.
+    assert((firstSample[0].pressedButtons & 0x00001000U) != 0U);
     assert((firstSample[2].pressedButtons & 0x00001000U) == 0U);
 
     const PlayerInputArray firstInputs = ReadPlayerInputs(session, firstSample);
     assert(firstInputs[0].active && firstInputs[0].controllerPort == 0);
-    assert(firstInputs[1].active && firstInputs[1].controllerPort == 2);
+    assert(firstInputs[2].active && firstInputs[2].controllerPort == 2);
     assert(std::fabs(firstInputs[0].move.y - 1.0F) < 0.0001F);
     assert(std::fabs(firstInputs[0].look.x - 1.0F) < 0.0001F);
     assert(firstInputs[0].attackPressed && firstInputs[0].attackHeld);
-    assert(std::fabs(firstInputs[1].move.x - 1.0F) < 0.0001F);
-    assert(std::fabs(firstInputs[1].look.y + 1.0F) < 0.0001F);
-    assert(firstInputs[1].attackPressed && firstInputs[1].lockOnHeld);
+    assert(std::fabs(firstInputs[2].move.x - 1.0F) < 0.0001F);
+    assert(std::fabs(firstInputs[2].look.y + 1.0F) < 0.0001F);
+    assert(firstInputs[2].attackPressed && firstInputs[2].lockOnHeld);
 
     ControllerPadArray heldSample = sampler.Sample(physicalPads, 4, 0x05U);
     const SessionEventArray noJoins = UpdateLocalSession(session, heldSample);
@@ -63,13 +65,13 @@ int main() {
 
     ControllerPadArray disconnected = sampler.Sample(physicalPads, 4, 0x01U);
     const SessionEventArray leaves = UpdateLocalSession(session, disconnected);
-    assert(leaves[2].type == SessionEventType::Left && leaves[2].playerId == 1);
+    assert(leaves[2].type == SessionEventType::Left && leaves[2].playerId == 2);
     assert(session.GetPlayerCount() == 1);
 
     physicalPads[2].button = 0x00001000U;
     ControllerPadArray reconnected = sampler.Sample(physicalPads, 4, 0x05U);
     const SessionEventArray rejoins = UpdateLocalSession(session, reconnected);
-    assert(rejoins[2].type == SessionEventType::Joined && rejoins[2].playerId == 1);
+    assert(rejoins[2].type == SessionEventType::Joined && rejoins[2].playerId == 2);
     assert(session.GetPlayerCount() == 2);
     assert((reconnected[2].pressedButtons & 0x00001000U) == 0U);
 
@@ -81,7 +83,7 @@ int main() {
     const SessionEventArray customEvents = UpdateLocalSession(session, customPads);
     assert(customEvents[2].type == SessionEventType::None);
     const PlayerInputArray remapped = ReadPlayerInputs(session, customPads, custom);
-    assert(remapped[1].interactPressed && !remapped[1].grabPressed);
+    assert(remapped[2].interactPressed && !remapped[2].grabPressed);
 
     assert(NormalizeAxis(-128) == -1.0F);
     assert(NormalizeAxis(127) == 1.0F);
