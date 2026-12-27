@@ -10,8 +10,9 @@
 O núcleo C++17 já contém lobby, associação de controles, contextos de jogador, poses de câmera e seleção entre tela única ou tela dividida. A integração experimental com o engine agora está em `integration/shipwright` e possui três partes:
 
 - `CoopAvatarActor.cpp/.hpp`: registra um ator auxiliar na categoria `ACTORCAT_NPC`, usando armazenamento `sizeof(Player)` e callbacks próprios. Não executa `Player_Update`; `GET_PLAYER(play)` continua encontrando o Link principal.
-- `PartyRuntimeBridge.cpp/.hpp`: conecta o `PartyRuntime` ao hook `GameInteractor::OnGameFrameUpdate`, lê `LUS::ControlDeck`, dimensão da janela e atualiza atores.
-- `CMakeLists.txt`: anexa os módulos do núcleo e adaptadores ao target `soh`.
+- `PartyRuntimeBridge.cpp/.hpp`: conecta o `PartyRuntime` aos hooks `GameInteractor::OnGameFrameUpdate` e `OnPlayerUpdate`, lê `LUS::ControlDeck`, dimensão da janela, rede e estado dos atores.
+- `PartyMenu.cpp`: registra `Network → Ocarina 4 Time`, com controles de ativação, layout, Anchor e status básico da sala.
+- `CMakeLists.txt`: anexa os módulos do núcleo, adaptadores e painel ao target `soh`.
 
 O ator auxiliar reaproveita o inicializador de modelo do Shipwright (`play->playerInit`) e usa `LinkAnimation_Update`, além de `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`. A movimentação e a colisão de cenário são executadas pelo engine. Ainda não existem estados independentes de inventário, combate, itens, diálogo ou cutscenes. O callback `Destroy` desvincula o `actorToken` do contexto antes de a memória ser liberada; atualização e desenho também são interrompidos enquanto o Link original não estiver disponível.
 
@@ -23,20 +24,20 @@ No `CMakeLists.txt` raiz do Shipwright, acrescente o subdiretório do repositór
 add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
 ```
 
-O caminho pode ser absoluto ou relativo ao diretório raiz do Shipwright, conforme a localização do repositório do mod. O `CMakeLists.txt` em `integration/shipwright` exige que o target `soh` já exista. Ele anexa os nove arquivos `.cpp` do núcleo e os dois arquivos de integração ao executável.
+O caminho pode ser absoluto ou relativo ao diretório raiz do Shipwright, conforme a localização do repositório do mod. O `CMakeLists.txt` em `integration/shipwright` exige que o target `soh` já exista. Ele anexa dez arquivos `.cpp` do núcleo e quatro arquivos `.cpp` de integração (`CoopAvatarActor`, `PartyRuntimeBridge`, `PartyMenu` e `OnlineRelayClient`), além dos headers.
 
 A configuração CMake desse manifesto foi verificada em um projeto de teste com um target `soh` simulado. Isso valida a estrutura e a relação de target, não substitui a configuração nem a compilação do fork real.
 
 ## Ativação em runtime
 
-O bridge é registrado com `RegisterShipInitFunc` e executa pelo hook `GameInteractor::OnGameFrameUpdate`. A opção de ativação é:
+O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInteractor::OnGameFrameUpdate` e `OnPlayerUpdate`. O painel `Network → Ocarina 4 Time` controla as opções abaixo:
 
 - `gEnhancements.Ocarina4TimeEnabled`: padrão `0` (desligado).
 - `gEnhancements.Ocarina4TimeDisplayMode`: `0` para tela dividida e `1` para tela única.
+- `gEnhancements.Ocarina4TimeOnlineEnabled`: ativa a conexão experimental; também liga o runtime principal.
+- `gEnhancements.Ocarina4TimeOnlineHost`, `OnlinePort`, `OnlinePlayerName` e `OnlineRoomCode`: dados de conexão editáveis no painel. O toggle online reserva as portas 1–3 imediatamente, mesmo antes de a configuração estar completa.
 
-A interface visual dessas opções ainda não foi adicionada ao menu de configurações. O bridge retorna sem alterar a sessão quando a opção principal está desligada.
-
-O hook ocorre no fim do update atual do jogo. Por isso, o input dos jogadores secundários é consumido na próxima atualização dos atores, com latência de até um frame.
+O hook `OnGameFrameUpdate` é chamado depois de `gameState->main` e da chamada de desenho do frame. Por isso, o núcleo lê os controles e calcula interações no fim do frame; os avatares consomem os inputs na próxima atualização dos atores, com latência de até um frame. O hook `OnPlayerUpdate` é executado dentro da atualização de Link e aplica os estados de transporte ao jogador original.
 
 ## Mapeamento de controles
 
@@ -60,7 +61,7 @@ O ator auxiliar é uma primeira etapa visual/de movimento, não um segundo Link 
 - Inventário, equipamento, uso de itens, mira, lock-on e combate próprios.
 - Colisão física entre jogadores e interações PvP dentro do engine.
 - Câmeras reais independentes, viewports, scissor e composição do renderer.
-- Opções visuais e persistência no menu de configurações.
+- Integração de câmeras/viewport do núcleo com o renderer; a escolha de tela única/dividida já está no painel, mas ainda não comprova composição visual correta.
 - Política cooperativa para transições de sala, diálogos, cutscenes, pause, checkpoints e salvamento.
 - Verificação in-game de agarrar/carregar/arremessar com portas 0–3 e cenas com diferentes alturas de chão.
 - Compilação integrada do fork e validação manual com dois ou mais controles.
