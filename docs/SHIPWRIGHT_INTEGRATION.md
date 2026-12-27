@@ -1,48 +1,64 @@
 # Integração com Shipwright
 
-## Adaptador de entrada 0.6.0
+## Ciclo completo do núcleo 0.7.0
 
-O núcleo agora tem `party::ShipwrightInputAdapter`, um adaptador header-only para a API já exposta pelo libultraship. Ele aceita um `LUS::ControlDeck` diretamente: lê `GetPads()` e a máscara apontada por `GetControllerBits()`, e entrega os snapshots ao `PadInputSampler`. A classe não inclui headers de Shipwright nem SDL; isso mantém o núcleo compilável e testável fora do jogo.
+`party::PartyRuntime` agora reúne as etapas que antes precisavam ser conectadas manualmente: amostra o `LUS::ControlDeck` uma única vez por frame, processa o lobby e desconexões, traduz os inputs dos jogadores, sincroniza `PlayerContextRegistry` e atualiza os rigs de câmera.
 
-Exemplo no fork, mantendo uma instância por sessão:
+O objeto `PartyRuntime` precisa manter sua vida útil durante a sessão local. Não o recrie dentro do callback de frame, porque ele possui histórico de borda dos botões, slots de jogadores e estado das câmeras.
+
+Exemplo pretendido no fork:
 
 ```cpp
-party::ShipwrightInputAdapter shipwrightInput;
+// Persistent state owned by the local multiplayer subsystem.
+party::PartyRuntime partyRuntime;
 
-// Dentro do update por frame, após obter LUS::ControlDeck* lusDeck:
+// Called once per game frame after the platform has updated controller pads.
+auto baseDeck = Ship::Context::GetRawInstance()->GetControlDeck();
+auto lusDeck = std::dynamic_pointer_cast<LUS::ControlDeck>(baseDeck);
 if (lusDeck != nullptr) {
-    auto rawPads = shipwrightInput.Sample(*lusDeck);
-    auto sessionEvents = party::UpdateLocalSession(localSession, rawPads);
-    auto playerInputs = party::ReadPlayerInputs(localSession, rawPads, inputSettings);
-    // Encaminhar playerInputs[playerId] ao contexto de gameplay correspondente.
+    const auto frame = partyRuntime.Tick(*lusDeck, outputWidth, outputHeight, deltaSeconds);
+
+    for (std::uint8_t playerId = 0; playerId < party::kMaxLocalPlayers; ++playerId) {
+        const party::PlayerContext* context = partyRuntime.GetContexts().Get(playerId);
+        if (context == nullptr) {
+            continue;
+        }
+        // Route context->input to a cooperative actor/controller implementation.
+        // The current code does not yet create or update a second Link actor.
+    }
 }
 ```
 
-O adaptador deve ser chamado uma vez por frame. Recriar a instância continuamente apagaria o histórico de botões e quebraria a detecção de borda. `Reset()` é reservado para reinicialização explícita do estado de entrada.
+O exemplo é uma integração proposta para o fork, não uma chamada já inserida no upstream. A build independente valida `PartyRuntime` com uma implementação mock da interface `LUS::ControlDeck`; ainda falta inserir o ponto de chamada no repositório Shipwright e compilar o fork inteiro.
 
-## Estado do núcleo
+## O que o ciclo faz
 
-A versão 0.6.0 possui `ShipwrightInputAdapter` e `PlayerContextRegistry`, que mantém um contexto por slot local. Cada contexto guarda a porta de controle, entrada de frame, estado de movimento, token opaco do ator, câmera independente e viewport. O registro preserva posição/câmera se o mesmo jogador permanecer no mesmo slot e porta, e limpa o contexto após a saída.
+- Faz uma única amostragem por frame e preserva as bordas de botões por porta física.
+- Permite entrada por Start e remove esse evento no mesmo frame para não disparar o menu.
+- Remove o jogador cuja porta desconectou e limpa somente seu contexto.
+- Gera `PlayerFrameInput` para cada slot ativo, com os analógicos e eventos já normalizados.
+- Atualiza os viewports de acordo com a quantidade de jogadores ativos.
+- Atualiza cada câmera a partir do input e do estado do jogador correspondente.
+- Mantém um proprietário para as ações globais da campanha.
+- Preserva a última viewport válida se a janela for minimizada, sem interromper o processamento do lobby.
 
-O núcleo também escolhe um único participante ativo como proprietário das ações globais da campanha (pausa, diálogos, cutscenes, transições e salvamento). Se esse participante sair, o próximo slot ativo assume a propriedade.
+## Limite do ciclo
 
-## O que isso não faz ainda
-
-O token de ator é apenas uma identidade opaca; não cria, atualiza, desenha ou destrói atores do Shipwright. BuildCameraPose() produz posição e alvo no mundo, mas ainda não escreve nas estruturas Camera reais. Viewport descreve o retângulo; ainda não configura viewport/scissor no renderer.
+`PartyRuntime` é a orquestração do núcleo, não o loop completo de gameplay do Shipwright. Ele não movimenta um ator de jogo, não cria cópias de Link e não substitui todas as leituras globais de `play->state.input[0]`. O `actorToken` nos contextos é apenas uma identidade opaca. A câmera calculada ainda precisa ser aplicada a uma instância real de `Camera`, e os viewports precisam ser usados pelo renderer.
 
 ## Bloqueio estrutural do jogo
 
-O jogador e a entrada ainda são centralizados em várias rotinas. GET_PLAYER(play) retorna a cabeça da lista ACTORCAT_PLAYER, enquanto callbacks como play->playerInit, play->playerUpdate e vários sistemas consultam estado global. Player_Init também prepara interfaces e estado compartilhado do jogo. Portanto, instanciar uma cópia adicional sem separar esses caminhos pode causar compartilhamento indevido de inventário, idade, efeitos, colisões, diálogo, cutscenes e salvamento.
+O jogador e a entrada ainda são centralizados em várias rotinas. `GET_PLAYER(play)` retorna a cabeça da lista `ACTORCAT_PLAYER`, enquanto callbacks como `play->playerInit`, `play->playerUpdate` e vários sistemas consultam estado global. `Player_Init` também prepara interfaces e estado compartilhado do jogo. Portanto, instanciar uma cópia adicional sem separar esses caminhos pode causar compartilhamento indevido de inventário, idade, efeitos, colisões, diálogo, cutscenes e salvamento.
 
-O DummyPlayer do Anchor é uma referência para inicialização visual/animação de jogadores remotos, mas ele recebe estado sincronizado e não é um segundo jogador local com gameplay independente.
+O `DummyPlayer` do Anchor é uma referência para inicialização visual/animação de jogadores remotos, mas ele recebe estado sincronizado e não é um segundo jogador local com gameplay independente.
 
 ## Próximas etapas de integração
 
-1. Ligar `ShipwrightInputAdapter` ao update por frame do fork e encaminhar seus snapshots ao `PlayerContextRegistry` (adaptador do núcleo já implementado; ponto de chamada no fork pendente).
+1. Adicionar `PartyRuntime` ao subsistema do fork e chamar `Tick()` uma única vez por frame.
 2. Implementar um ator cooperativo de teste com ciclo de vida próprio, sem tocar no ator principal, começando por um personagem sem inventário nem ações globais.
-3. Roteá-lo para uma porta de controle específica e validar movimento independente no mesmo cenário.
+3. Roteá-lo para a porta de controle de seu slot e validar movimento independente no mesmo cenário.
 4. Separar colisão/atualização do segundo personagem dos caminhos globais do jogador principal.
-5. Aplicar CameraPose a uma câmera real e testar o alvo/seguimento com duas instâncias.
+5. Aplicar `CameraPose` a uma câmera real e testar o alvo/seguimento com duas instâncias.
 6. Configurar viewport/scissor no renderizador e desenhar o mundo em duas regiões.
 7. Migrar diálogos, pause, cutscenes, portas, itens únicos, checkpoints, troca de idade e save/load para uma política cooperativa explícita.
 8. Só então expandir para quatro jogadores.
