@@ -134,6 +134,7 @@ class CharacterPartCatalog {
     const CharacterPartDefinition* FindPart(std::uint16_t id) const;
     std::vector<const CharacterPartDefinition*> GetPartsForSlot(CharacterPartSlot slot) const;
     std::size_t GetPartCount() const;
+    std::vector<CharacterPartDefinition> GetAllParts() const;
     void Clear();
 
   private:

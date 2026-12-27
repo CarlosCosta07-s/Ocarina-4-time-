@@ -195,6 +195,15 @@ std::size_t CharacterPartCatalog::GetPartCount() const {
     return mParts.size();
 }
 
+std::vector<CharacterPartDefinition> CharacterPartCatalog::GetAllParts() const {
+    std::vector<CharacterPartDefinition> result;
+    result.reserve(mParts.size());
+    for (const auto& entry : mParts) {
+        result.push_back(entry.second);
+    }
+    return result;
+}
+
 void CharacterPartCatalog::Clear() {
     mParts.clear();
 }
