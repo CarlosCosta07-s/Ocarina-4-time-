@@ -7,7 +7,7 @@
 
 ## Menu de aparência dentro do jogo
 
-`InGameCharacterMenu.cpp` conecta a entrada ao evento `OnKaleidoscopeUpdate` da tela de pausa e desenha o painel pelo ciclo de desenho do jogo. Enquanto a pausa estiver aberta, pressione **L** para abrir ou fechar o painel. Use o direcional para cima/baixo para selecionar um dos quatro espaços de jogador e esquerda/direita para alternar entre túnica equipada, Kokiri, Goron e Zora.
+`InGameCharacterMenu.cpp` conecta a entrada ao evento `OnKaleidoscopeUpdate` da tela de pausa e desenha o painel pelo ciclo de desenho do jogo. Com a tela de pausa totalmente aberta, pressione **L** para abrir ou fechar o painel. Use **C-baixo** para percorrer os quatro espaços de jogador e **C-esquerda/C-direita** para alternar entre túnica equipada, Kokiri, Goron e Zora. Esses botões evitam competir com o direcional usado pela navegação nativa das páginas.
 
 O texto usa `GfxPrint`, a fonte gráfica nativa do jogo, com tons dourados, creme e verde. O painel grava as escolhas nas CVars `Ocarina4TimePlayer1Tunic` até `Ocarina4TimePlayer4Tunic`; a primeira alteração ativa `Ocarina4TimeCustomizationEnabled`. O valor `-1` preserva a túnica equipada. A aplicação continua limitada ao ciclo de desenho: `OnPlayDrawBegin` aplica o override visual e `OnPlayDrawEnd` restaura `Player::currentTunic`, sem mudar equipamento salvo, inventário ou proteção.
 
@@ -56,7 +56,7 @@ A configuração CMake desse manifesto foi verificada em um projeto de teste com
 
 ## Ativação em runtime
 
-O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInteractor::OnGameFrameUpdate`, `OnPlayerUpdate`, `OnKaleidoscopeUpdate`, `OnPlayDrawBegin`, `OnPlayDrawEnd` e `OnPlayDestroy`. O menu de aparência recebe entrada durante a atualização da pausa e é desenhado no fim do ciclo de desenho. A varredura de modelos só aparece quando a CVar de ferramentas de desenvolvedor está ativada. O painel `Network → Ocarina 4 Time` controla as opções abaixo:
+O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInteractor::OnGameFrameUpdate`, `OnPlayerUpdate`, `OnKaleidoscopeUpdate`, `OnInterfaceUpdate`, `OnPlayDrawBegin`, `OnPlayDrawEnd` e `OnPlayDestroy`. O menu de aparência recebe entrada durante a atualização da pausa e é desenhado em `OnInterfaceUpdate`, chamado por `Interface_Draw` depois de `KaleidoScopeCall_Draw`; o painel usa `Graph_GfxPlusOne`, `GfxPrint` e `Graph_BranchDlist` para acrescentar a lista de desenho sem substituir a lista original. A varredura de modelos só aparece quando a CVar de ferramentas de desenvolvedor está ativada. O painel `Network → Ocarina 4 Time` controla as opções abaixo:
 
 - `gEnhancements.Ocarina4TimeEnabled`: padrão `0` (desligado).
 - `gEnhancements.Ocarina4TimeDisplayMode`: `0` para tela dividida e `1` para tela única.
