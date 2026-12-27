@@ -2,7 +2,7 @@
 
 Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo suporta até quatro jogadores locais e até quatro participantes por sessão online via relay Anchor.
 
-> Estado atual: núcleo experimental 0.12.1, com melhorias de estabilidade local e online. O modo local possui até quatro controles, tela única compartilhada ou tela dividida, e permite agarrar/carregar/arremessar jogadores em ambos os sentidos, inclusive o Link original. O protótipo online usa sessão por relay Anchor, snapshots de posição, pose esquelética e equipamento básico, seleção determinística de até quatro participantes e proteção da fila contra pacotes antigos após reconexão. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge no hook `OnGameFrameUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável. O protótipo online agora possui sessão, cliente do relay Anchor e snapshots de personagens, mas ainda não foi validado entre duas instâncias do jogo e não deve ser anunciado como multiplayer online funcional. As poses recebidas já incluem 24 rotações de esqueleto e dados básicos de aparência/equipamento.
+> Estado atual: núcleo experimental 0.12.1, com melhorias de estabilidade local e online. O modo local possui até quatro controles, tela única compartilhada ou tela dividida, e permite agarrar/carregar/arremessar jogadores em ambos os sentidos, inclusive o Link original. O protótipo online usa sessão por relay Anchor, snapshots de posição, pose esquelética e equipamento básico, seleção determinística de até quatro participantes e proteção da fila contra pacotes antigos após reconexão. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge nos hooks `OnGameFrameUpdate` e `OnPlayerUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável. O protótipo online agora possui sessão, cliente do relay Anchor e snapshots de personagens, mas ainda não foi validado entre duas instâncias do jogo e não deve ser anunciado como multiplayer online funcional. As poses recebidas já incluem 24 rotações de esqueleto e dados básicos de aparência/equipamento.
 
 ## Recursos do núcleo independente
 
@@ -67,7 +67,7 @@ Requisitos: CMake 3.16+ e compilador C++17.
     cmake --build build --config Release
     ctest --test-dir build --output-on-failure
 
-Os sete executáveis de teste mantêm as asserções ativas também em Release.
+Os oito executáveis de teste mantêm as asserções ativas também em Release.
 
 ## Limite da integração
 
