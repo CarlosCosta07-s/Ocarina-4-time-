@@ -12,7 +12,10 @@
 #include <cstdint>
 
 extern "C" {
+#include "macros.h"
 #include "variables.h"
+#include "functions.h"
+extern PlayState* gPlayState;
 }
 
 namespace Ocarina4Time {
@@ -116,72 +119,68 @@ void DrawInGameCharacterMenu(PlayState* play) {
 
     OPEN_DISPS(gfxCtx);
 
-    // Reuse the pause debug panel's native translucent overlay pipeline.
+    // Match the translucent overlay technique used by Shipwright's own
+    // Kaleidoscope debug panel, keeping the pause page visible behind it.
     Gfx_SetupDL_39Opa(gfxCtx);
     gDPSetRenderMode(POLY_OPA_DISP++, G_RM_XLU_SURF, G_RM_XLU_SURF2);
     gDPSetCombineMode(POLY_OPA_DISP++, G_CC_PRIMITIVE, G_CC_PRIMITIVE);
-
-    // Dark wooden panel with the muted gold framing used by Ocarina's pause UI.
-    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 18, 13, 8, 224);
-    gDPFillRectangle(POLY_OPA_DISP++, 146, 34, 314, 211);
-    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 148, 111, 49, 255);
-    gDPFillRectangle(POLY_OPA_DISP++, 146, 34, 314, 37);
-    gDPFillRectangle(POLY_OPA_DISP++, 146, 208, 314, 211);
-    gDPFillRectangle(POLY_OPA_DISP++, 146, 37, 149, 208);
-    gDPFillRectangle(POLY_OPA_DISP++, 311, 37, 314, 208);
-    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 54, 38, 18, 236);
-    gDPFillRectangle(POLY_OPA_DISP++, 150, 39, 310, 61);
-    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 87, 126, 75, 255);
-    gDPFillRectangle(POLY_OPA_DISP++, 150, 62, 310, 64);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 178, 132, 58, 235);
+    gDPFillRectangle(POLY_OPA_DISP++, 43, 39, 277, 201);
+    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 7, 10, 17, 232);
+    gDPFillRectangle(POLY_OPA_DISP++, 46, 42, 274, 198);
     gDPPipeSync(POLY_OPA_DISP++);
+    gDPSetCombineLERP(POLY_OPA_DISP++, 0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0,
+                      0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0);
 
-    Gfx* gfxRef = POLY_OPA_DISP;
-    Gfx* gfx = Graph_GfxPlusOne(gfxRef);
+    Gfx* polyOpa = POLY_OPA_DISP;
+    Gfx* gfx = Graph_GfxPlusOne(polyOpa);
     gSPDisplayList(OVERLAY_DISP++, gfx);
 
     GfxPrint printer;
     GfxPrint_Init(&printer);
     GfxPrint_Open(&printer, gfx);
 
-    GfxPrint_SetColor(&printer, 255, 205, 105, 255);
-    GfxPrint_SetPos(&printer, 19, 6);
-    GfxPrint_Printf("OCARINA 4 TIME");
+    GfxPrint_SetColor(&printer, 255, 211, 130, 255);
+    GfxPrint_SetPos(&printer, 8, 7);
+    GfxPrint_Printf(&printer, "OCARINA 4 TIME");
 
-    GfxPrint_SetColor(&printer, 235, 225, 195, 255);
-    GfxPrint_SetPos(&printer, 19, 8);
-    GfxPrint_Printf("APPEARANCE");
+    GfxPrint_SetColor(&printer, 238, 230, 207, 255);
+    GfxPrint_SetPos(&printer, 8, 9);
+    GfxPrint_Printf(&printer, "CHARACTER APPEARANCE");
 
-    GfxPrint_SetColor(&printer, 255, 205, 105, 255);
-    GfxPrint_SetPos(&printer, 19, 12);
-    GfxPrint_Printf("PLAYER %u / 4",
+    GfxPrint_SetColor(&printer, 255, 211, 130, 255);
+    GfxPrint_SetPos(&printer, 8, 12);
+    GfxPrint_Printf(&printer, "PLAYER %u / 4",
                     static_cast<unsigned>(sSelectedPlayer) + 1U);
 
-    GfxPrint_SetColor(&printer, 235, 225, 195, 255);
-    GfxPrint_SetPos(&printer, 19, 15);
-    GfxPrint_Printf("TUNIC");
+    GfxPrint_SetColor(&printer, 238, 230, 207, 255);
+    GfxPrint_SetPos(&printer, 8, 14);
+    GfxPrint_Printf(&printer, "TUNIC STYLE");
 
-    GfxPrint_SetColor(&printer, 135, 220, 150, 255);
-    GfxPrint_SetPos(&printer, 19, 17);
-    GfxPrint_Printf("< %s >", kTunicNames[static_cast<std::size_t>(GetSelectedTunic() + 1)]);
+    GfxPrint_SetColor(&printer, 145, 224, 166, 255);
+    GfxPrint_SetPos(&printer, 8, 16);
+    GfxPrint_Printf(&printer, "< %s >",
+                    kTunicNames[static_cast<std::size_t>(GetSelectedTunic() + 1)]);
 
-    GfxPrint_SetColor(&printer, 195, 195, 185, 255);
-    GfxPrint_SetPos(&printer, 19, 21);
+    GfxPrint_SetColor(&printer, 194, 195, 203, 255);
+    GfxPrint_SetPos(&printer, 8, 19);
     GfxPrint_Printf("C-DOWN: OPEN / CLOSE");
-    GfxPrint_SetPos(&printer, 19, 23);
-    GfxPrint_Printf("C-UP: NEXT PLAYER");
-    GfxPrint_SetPos(&printer, 19, 25);
-    GfxPrint_Printf("C-LEFT/RIGHT: TUNIC");
+    if (play->pauseCtx.pageIndex == PAUSE_QUEST) {
+        GfxPrint_SetPos(&printer, 8, 21);
+        GfxPrint_Printf("C-UP / LEFT / RIGHT: QUESTS");
+    } else {
+        GfxPrint_SetPos(&printer, 8, 21);
+        GfxPrint_Printf("C-UP: NEXT PLAYER");
+        GfxPrint_SetPos(&printer, 8, 23);
+        GfxPrint_Printf("C-LEFT / RIGHT: TUNIC");
+    }
 
     gfx = GfxPrint_Close(&printer);
     GfxPrint_Destroy(&printer);
 
     gSPEndDisplayList(gfx++);
-    Graph_BranchDlist(gfxRef, gfx);
+    Graph_BranchDlist(polyOpa, gfx);
     POLY_OPA_DISP = gfx;
-
-    gDPPipeSync(POLY_OPA_DISP++);
-    gDPSetPrimColor(POLY_OPA_DISP++, 0, 0, 255, 0, 0, 255);
-    gDPSetEnvColor(POLY_OPA_DISP++, 0, 0, 0, 0);
 
     CLOSE_DISPS(gfxCtx);
 }
