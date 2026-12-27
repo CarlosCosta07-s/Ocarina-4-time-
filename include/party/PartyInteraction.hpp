@@ -30,6 +30,7 @@ void UpdateInteractions(std::vector<PlayerState>& players, float deltaSeconds,
 void SanitizeInteractions(std::vector<PlayerState>& players);
 
 // Keeps carried players attached to their carrier without simulating world physics.
-void UpdateCarriedPlayers(std::vector<PlayerState>& players, float carryOffsetY);
+void UpdateCarriedPlayers(std::vector<PlayerState>& players, float carryOffsetY,
+                          float carryOffsetForward = 0.0F);
 
 } // namespace party
