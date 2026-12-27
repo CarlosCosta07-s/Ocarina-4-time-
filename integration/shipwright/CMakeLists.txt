@@ -23,6 +23,7 @@ target_sources(soh PRIVATE
     "${OCARINA_4_TIME_ROOT}/src/SplitScreen.cpp"
     "${OCARINA_4_TIME_ROOT}/src/PartyInteraction.cpp"
     "${OCARINA_4_TIME_ROOT}/src/LocalSession.cpp"
+    "${OCARINA_4_TIME_ROOT}/src/OnlineSession.cpp"
     "${OCARINA_4_TIME_ROOT}/src/CameraRig.cpp"
     "${OCARINA_4_TIME_ROOT}/src/InputBridge.cpp"
     "${OCARINA_4_TIME_ROOT}/src/PlayerContext.cpp"
