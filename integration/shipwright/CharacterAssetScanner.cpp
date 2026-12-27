@@ -125,6 +125,26 @@ CharacterAssetLimb BuildLimbRecord(const std::string& limbPath,
     record.hasDisplayList = HasDisplayList(limb);
     record.requiresSkinning = limb.limbType == SOH::LimbType::Skin;
 
+    switch (limb.limbType) {
+        case SOH::LimbType::Standard:
+        case SOH::LimbType::LOD:
+        case SOH::LimbType::Curve:
+            record.primaryDisplayListPath = limb.dListPtr;
+            record.secondaryDisplayListPath = limb.dList2Ptr;
+            break;
+        case SOH::LimbType::Skin:
+            if (limb.skinSegmentType == SOH::ZLimbSkinType::SkinType_DList) {
+                record.primaryDisplayListPath = limb.skinDList;
+            } else if (limb.skinSegmentType == SOH::ZLimbSkinType::SkinType_4) {
+                record.primaryDisplayListPath = limb.skinDList2;
+            }
+            break;
+        case SOH::LimbType::Invalid:
+        case SOH::LimbType::Legacy:
+        default:
+            break;
+    }
+
     record.jointX = limb.transX;
     record.jointY = limb.transY;
     record.jointZ = limb.transZ;
