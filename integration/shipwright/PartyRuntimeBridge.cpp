@@ -716,7 +716,7 @@ void RegisterHooks() {
         (void)inDungeonScene;
         UpdateInGameCharacterMenu(gPlayState);
     });
-    COND_HOOK(OnInterfaceUpdate, true, []() {
+    COND_HOOK(OnPauseMenuDraw, true, []() {
         DrawInGameCharacterMenu(gPlayState);
     });
     COND_HOOK(OnPlayDestroy, true, []() {
