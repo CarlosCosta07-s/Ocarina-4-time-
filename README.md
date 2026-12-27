@@ -2,13 +2,15 @@
 
 Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
 
-> Estado atual: núcleo experimental 0.5.0. Esta versão acrescenta contextos separados por jogador, vínculo opaco com atores, posse de ações globais da campanha e geração de poses de câmera em espaço de mundo. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
+> Estado atual: núcleo experimental 0.6.0. Esta versão acrescenta um adaptador direto para o buffer de controles do libultraship, mantendo os snapshots por porta e a detecção de borda no núcleo independente. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
 
 ## Recursos do núcleo independente
 
 - Viewports para 1–4 jogadores, com layouts horizontal e vertical para dois jogadores.
 - Quatro slots locais, entrada por Start e saída por desconexão.
 - Amostragem de quatro portas compatíveis com OSContPad e entradas individuais para cada jogador.
+- Adaptador `ShipwrightInputAdapter` para `LUS::ControlDeck::GetPads()` + `Ship::ControlDeck::GetControllerBits()`.
+- Histórico de botões isolado por porta, com tratamento de desconexão/reconexão e máscaras/arrays incompletos.
 - Contextos persistentes por slot com input, estado de jogador, câmera, viewport e token de ator independente.
 - Proteção contra vincular o mesmo token de ator a dois jogadores.
 - Um proprietário ativo para ações globais da campanha: pausa, diálogo, cutscene, transição de sala e salvamento.
@@ -21,6 +23,7 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 |---|---|
 | Slots e lobby de quatro controles | Implementado e testado no núcleo |
 | Entrada individual por porta | Implementada e testada |
+| Adaptador do ControlDeck do Shipwright/libultraship | Implementado no núcleo e testado com mock compatível com OSContPad |
 | Contextos independentes por jogador | Implementados e testados no núcleo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
@@ -41,13 +44,13 @@ Requisitos: CMake 3.16+ e compilador C++17.
     cmake --build build --config Release
     ctest --test-dir build --output-on-failure
 
-Os três executáveis de teste mantêm as asserções ativas também em Release.
+Os quatro executáveis de teste mantêm as asserções ativas também em Release.
 
 ## Limite da integração
 
 O núcleo agora organiza dados para um personagem por jogador, mas não cria cópias reais do Link. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token do ator é apenas uma identidade opaca; não é dereferenciado nem possui o ator.
 
-Consulte docs/PLAYER_CONTEXTS.md, docs/UPSTREAM_ARCHITECTURE.md e docs/SHIPWRIGHT_INTEGRATION.md.
+Consulte docs/INPUT_PIPELINE.md, docs/PLAYER_CONTEXTS.md, docs/UPSTREAM_ARCHITECTURE.md e docs/SHIPWRIGHT_INTEGRATION.md.
 
 ## Regras
 
