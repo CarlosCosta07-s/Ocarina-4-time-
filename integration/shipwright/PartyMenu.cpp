@@ -78,7 +78,6 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
         "Right thigh", "Right shin", "Right foot", "Back", "Front",
     };
     static const char* kAgeMasks[] = {"Child only", "Adult only", "Child + adult"};
-    static const char* kApplyAges[] = {"Child", "Adult"};
 
     static int slotIndex = 0;
     static int attachmentIndex = 0;
@@ -219,28 +218,31 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
             if (RegisterCharacterPartDefinition(draft)) {
                 party::CharacterAppearance updatedAppearance = previewAppearance;
                 updatedAppearance.partIds[static_cast<std::size_t>(registeredSlot)] = registeredId;
-                if (SetPlayerCharacterAppearance(0U, updatedAppearance, applyAge)) {
+                bool applied = SetPlayerCharacterAppearance(0U, updatedAppearance, applyAge);
+                if (applied) {
                     previewAppearance = updatedAppearance;
                     statusMessage = "Registered in memory and applied to the main Link for this game session.";
                 } else {
-                    // Keep the new registration usable even if another selected
-                    // slot is incompatible with the current age.
+                    // Preserve the new part even if another selected slot is
+                    // incompatible with the currently active Link age.
                     party::CharacterAppearance singlePartAppearance{};
                     singlePartAppearance.partIds[static_cast<std::size_t>(registeredSlot)] = registeredId;
-                    if (SetPlayerCharacterAppearance(0U, singlePartAppearance, applyAge)) {
+                    applied = SetPlayerCharacterAppearance(0U, singlePartAppearance, applyAge);
+                    if (applied) {
                         previewAppearance = singlePartAppearance;
                         statusMessage = "Registered and applied. Other preview slots were cleared because they conflicted with the current Link age.";
                     } else {
                         statusMessage = "Registered in memory, but the part cannot be applied to the current Link age.";
                     }
                 }
-                ++nextPartId;
-                draft = {};
-                hasDraft = false;
-                if (SetPlayerCharacterAppearance(0U, previewAppearance, applyAge)) {
+
+                if (applied) {
                     CVarSetInteger(CVAR_PARTY_PARTS_ENABLED, 1);
                     SaveSettings();
                 }
+                ++nextPartId;
+                draft = {};
+                hasDraft = false;
             } else {
                 statusMessage = "Registration failed. The part ID may already exist or one fragment is invalid.";
             }
