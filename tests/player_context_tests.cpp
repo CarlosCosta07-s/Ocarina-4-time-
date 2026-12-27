@@ -36,6 +36,11 @@ int main() {
     assert(player0->viewport.x == 0 && player0->viewport.width == 960);
     assert(player1->viewport.x == 960 && player1->viewport.width == 960);
     assert(player0->controllerPort == 0 && player1->controllerPort == 1);
+    const Viewport originalPlayer0Viewport = player0->viewport;
+    registry.Sync(session, inputs, 0, 1080);
+    assert(registry.GetActiveCount() == 2);
+    assert(registry.Get(0)->viewport.x == originalPlayer0Viewport.x);
+    assert(registry.Get(0)->viewport.width == originalPlayer0Viewport.width);
 
     assert(registry.BindActor(0, 0x1000U));
     assert(registry.BindActor(1, 0x2000U));
