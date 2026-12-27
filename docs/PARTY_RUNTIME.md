@@ -1,6 +1,6 @@
 # PartyRuntime
 
-`party::PartyRuntime` é o ponto único de entrada do núcleo para processar um frame de multiplayer local.
+`party::PartyRuntime` é o ponto único de entrada do núcleo para processar um frame de multiplayer local. A partir da versão 0.8.0, ele também mantém a escolha de apresentação entre tela única e tela dividida.
 
 ## Uso com Shipwright
 
@@ -22,10 +22,29 @@ O adaptador lê `GetPads()` e `GetControllerBits()` do ControlDeck. O núcleo pe
 2. Entrada de novos jogadores por Start e remoção de portas desconectadas.
 3. Conversão dos snapshots em `PlayerFrameInput` por slot.
 4. Sincronização de `PlayerContextRegistry` e viewports.
-5. Atualização dos rigs de câmera individuais.
+5. Atualização dos rigs de câmera individuais e, quando necessário, da câmera compartilhada.
 6. Retorno dos eventos de sessão, inputs, quantidade de jogadores e proprietário das ações globais.
 
 `TickPads()` oferece o mesmo fluxo para plataformas ou testes que já tenham snapshots em `ControllerPadArray`.
+
+## Escolha do modo de tela
+
+A interface de configuração deve chamar `SetDisplayMode()`:
+
+```cpp
+runtime.SetDisplayMode(party::DisplayMode::SingleScreen);
+// ou
+runtime.SetDisplayMode(party::DisplayMode::SplitScreen);
+```
+
+`GetDisplayMode()` permite preencher a opção selecionada quando o menu abrir. A troca vale no próximo `Tick()` e não remove nem reassocia jogadores.
+
+- `SplitScreen`: cada jogador recebe seu viewport e seu rig de câmera, com layout de dois jogadores lado a lado ou empilhado; três e quatro jogadores usam os layouts já existentes.
+- `SingleScreen`: todos os contextos recebem o mesmo viewport completo. O runtime fornece `sharedCameraPose` e `sharedViewport` no resultado do frame; o renderer deve desenhar a cena compartilhada uma vez, incluindo todos os personagens locais, em vez de repetir uma cena por jogador.
+
+Na tela única, o foco da câmera é o centro médio dos jogadores e a distância aumenta conforme a separação entre eles. O jogador ativo com menor ID (normalmente o primeiro que entrou) controla a rotação da câmera pelo analógico direito. Os outros jogadores continuam controlando seus personagens normalmente. A distância máxima da câmera é limitada; separações extremas podem tirar um personagem do enquadramento.
+
+A API de seleção está implementada no núcleo. O item visual no menu de configurações e a gravação da preferência na configuração do Shipwright ainda dependem da integração no fork.
 
 ## Estado e reinício
 
