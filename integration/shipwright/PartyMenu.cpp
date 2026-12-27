@@ -173,7 +173,13 @@ void DrawCharacterModelExplorer() {
                 GetCharacterAssetLimbKindName(limb.kind), meshStatus,
                 static_cast<int>(limb.jointX), static_cast<int>(limb.jointY),
                 static_cast<int>(limb.jointZ));
-            ImGui::TextDisabled("%s", limb.resourcePath.c_str());
+            ImGui::TextDisabled("Limb resource: %s", limb.resourcePath.c_str());
+            if (!limb.primaryDisplayListPath.empty()) {
+                ImGui::TextDisabled("Mesh: %s", limb.primaryDisplayListPath.c_str());
+            }
+            if (!limb.secondaryDisplayListPath.empty()) {
+                ImGui::TextDisabled("Secondary mesh: %s", limb.secondaryDisplayListPath.c_str());
+            }
         }
     }
     ImGui::EndChild();
