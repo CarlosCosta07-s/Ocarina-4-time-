@@ -72,6 +72,29 @@ int main() {
     first.visual.linkAge = 1U;
     first.visual.unknown85C = std::numeric_limits<float>::infinity();
     assert(session.ApplyRemoteSnapshot(first, 1500U) == OnlineSessionResult::InvalidSnapshot);
+    first.visual.unknown85C = 12.5F;
+
+    first.sequence = 5U;
+    first.visual.currentBoots = 6U; // PLAYER_BOOTS_MAX sentinel
+    assert(session.ApplyRemoteSnapshot(first, 1600U) == OnlineSessionResult::InvalidSnapshot);
+    first.visual.currentBoots = 2U;
+    first.visual.currentShield = 4U; // PLAYER_SHIELD_MAX sentinel
+    assert(session.ApplyRemoteSnapshot(first, 1700U) == OnlineSessionResult::InvalidSnapshot);
+    first.visual.currentShield = 0U;
+    first.visual.currentTunic = 3U; // PLAYER_TUNIC_MAX sentinel
+    assert(session.ApplyRemoteSnapshot(first, 1800U) == OnlineSessionResult::InvalidSnapshot);
+    first.visual.currentTunic = 1U;
+    first.visual.itemAction = 0x43; // PLAYER_IA_MAX sentinel
+    assert(session.ApplyRemoteSnapshot(first, 1900U) == OnlineSessionResult::InvalidSnapshot);
+    first.visual.itemAction = -1;
+    first.visual.heldItemAction = -2;
+    assert(session.ApplyRemoteSnapshot(first, 2000U) == OnlineSessionResult::InvalidSnapshot);
+    first.visual.heldItemAction = -1;
+    first.visual.modelGroup = 0x10U; // PLAYER_MODELGROUP_MAX sentinel
+    assert(session.ApplyRemoteSnapshot(first, 2100U) == OnlineSessionResult::InvalidSnapshot);
+    first.visual.modelGroup = 4U;
+    first.sequence = 6U;
+    assert(session.ApplyRemoteSnapshot(first, 2200U) == OnlineSessionResult::Success);
 
     assert(session.ExpireRemotePlayers(6199U) == 0U);
     assert(session.ExpireRemotePlayers(6200U) == (1U << 1U));
