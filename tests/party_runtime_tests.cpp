@@ -253,6 +253,16 @@ int main() {
     assert(remoteContext->hasRemoteVisual);
     assert(remoteContext->remoteVisual.jointTable[0].z == 30);
     assert(remoteContext->remoteVisual.modelGroup == 3U);
+    assert(remoteContext->camera.initialized);
+    assert(runtime.GetContexts().BindActor(1U, 0x1234U));
+
+    // Remote contexts retain their camera and actor binding across subsequent frames.
+    const PartyFrameResult onlineFrameAgain = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(onlineFrameAgain.activePlayers == 2U);
+    remoteContext = runtime.GetContexts().Get(1U);
+    assert(remoteContext != nullptr && remoteContext->remote);
+    assert(remoteContext->camera.initialized);
+    assert(remoteContext->actorToken == 0x1234U);
 
     runtime.Reset();
     assert(!runtime.GetOnlineSession().IsInRoom());
