@@ -1,0 +1,136 @@
+#include "PartyRuntimeBridge.hpp"
+
+#include "soh/ShipInit.hpp"
+#include "soh/SohGui/MenuTypes.h"
+#include "soh/SohGui/SohGui.hpp"
+#include "soh/SohGui/SohMenu.h"
+#include "soh/SohGui/UIWidgets.hpp"
+
+#include <libultraship/bridge/consolevariablebridge.h>
+#include <ship/Context.h>
+#include <ship/window/Window.h>
+
+#include <algorithm>
+#include <cstdint>
+#include <string>
+
+extern "C" {
+#include "variables.h"
+}
+
+namespace Ocarina4Time {
+namespace {
+
+#define CVAR_PARTY_ENABLED CVAR_ENHANCEMENT("Ocarina4TimeEnabled")
+#define CVAR_PARTY_DISPLAY_MODE CVAR_ENHANCEMENT("Ocarina4TimeDisplayMode")
+#define CVAR_PARTY_ONLINE_ENABLED CVAR_ENHANCEMENT("Ocarina4TimeOnlineEnabled")
+#define CVAR_PARTY_ONLINE_ROOM_CODE CVAR_ENHANCEMENT("Ocarina4TimeOnlineRoomCode")
+#define CVAR_PARTY_ONLINE_HOST CVAR_ENHANCEMENT("Ocarina4TimeOnlineHost")
+#define CVAR_PARTY_ONLINE_PORT CVAR_ENHANCEMENT("Ocarina4TimeOnlinePort")
+#define CVAR_PARTY_ONLINE_PLAYER_NAME CVAR_ENHANCEMENT("Ocarina4TimeOnlinePlayerName")
+
+void SaveSettings() {
+    Ship::Context* context = Ship::Context::GetRawInstance();
+    if (context == nullptr || context->GetWindow() == nullptr ||
+        context->GetWindow()->GetGui() == nullptr) {
+        return;
+    }
+    context->GetWindow()->GetGui()->SaveConsoleVariablesNextFrame();
+}
+
+bool IsValidRoomCode(const std::string& roomCode) {
+    return roomCode.size() >= 4U && roomCode.size() <= 32U &&
+           std::all_of(roomCode.begin(), roomCode.end(), [](unsigned char character) {
+               return (character >= 'a' && character <= 'z') ||
+                      (character >= 'A' && character <= 'Z') ||
+                      (character >= '0' && character <= '9') || character == '-' || character == '_';
+           });
+}
+
+void DrawOcarina4TimeMenu(WidgetInfo&) {
+    using namespace UIWidgets;
+
+    ImGui::TextWrapped("Local multiplayer for up to four players. Each additional player needs a separate controller.");
+    ImGui::SeparatorText("Local Multiplayer");
+
+    CVarCheckbox("Enable local multiplayer##O4TLocal", CVAR_PARTY_ENABLED,
+                 CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
+                     .Tooltip("Enables secondary local players and the multiplayer interaction system."));
+
+    static const char* displayModes[] = { "Split screen", "Single shared screen" };
+    int displayMode = std::clamp(CVarGetInteger(CVAR_PARTY_DISPLAY_MODE, 0), 0, 1);
+    ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
+    if (ImGui::Combo("Display mode##O4TDisplayMode", &displayMode, displayModes,
+                     static_cast<int>(std::size(displayModes)))) {
+        CVarSetInteger(CVAR_PARTY_DISPLAY_MODE, displayMode);
+        SaveSettings();
+    }
+    ImGui::TextWrapped("Split screen gives each player an independent view. Single shared screen uses one shared view; final camera and viewport presentation still needs in-game validation.");
+
+    ImGui::Spacing();
+    ImGui::SeparatorText("Online Multiplayer (Experimental)");
+
+    CVarCheckbox("Enable online session##O4TOnline", CVAR_PARTY_ONLINE_ENABLED,
+                 CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
+                     .Tooltip("Connects one game instance to an Anchor room. Online play is experimental."));
+
+    ImGui::Text("Anchor server");
+    CVarInputString("Host##O4THost", CVAR_PARTY_ONLINE_HOST,
+                    InputOptions().Color(THEME_COLOR).DefaultValue("anchor.hm64.org")
+                        .PlaceholderText("anchor.hm64.org").Size(ImVec2(-1.0f, 0.0f)));
+    CVarInputInt("Port##O4TPort", CVAR_PARTY_ONLINE_PORT,
+                 InputOptions().Color(THEME_COLOR).DefaultValue("43383")
+                     .Size(ImVec2(ImGui::GetFontSize() * 8.0f, 0.0f)));
+    CVarInputString("Player name##O4TPlayerName", CVAR_PARTY_ONLINE_PLAYER_NAME,
+                    InputOptions().Color(THEME_COLOR).DefaultValue("Player")
+                        .PlaceholderText("Player").Size(ImVec2(-1.0f, 0.0f)));
+    ImGui::Text("Room code");
+    CVarInputString("##O4TRoomCode", CVAR_PARTY_ONLINE_ROOM_CODE,
+                    InputOptions().Color(THEME_COLOR).DefaultValue("")
+                        .PlaceholderText("4 to 32 letters, numbers, - or _")
+                        .Size(ImVec2(-1.0f, 0.0f)));
+
+    const bool onlineEnabled = CVarGetInteger(CVAR_PARTY_ONLINE_ENABLED, 0) != 0;
+    const std::string roomCode = CVarGetString(CVAR_PARTY_ONLINE_ROOM_CODE, "");
+    const std::string host = CVarGetString(CVAR_PARTY_ONLINE_HOST, "anchor.hm64.org");
+    if (onlineEnabled && (!IsValidRoomCode(roomCode) || host.empty())) {
+        ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f),
+                           "Enter a valid room code and server before enabling the session.");
+    }
+
+    ImGui::Spacing();
+    ImGui::SeparatorText("Connection status");
+    if (!onlineEnabled) {
+        ImGui::TextDisabled("Offline");
+    } else if (IsOnlineCapacityRejected()) {
+        ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.25f, 1.0f),
+                           "Room is full: this client is outside the active four-player roster.");
+    } else if (!IsOnlineConnected()) {
+        ImGui::Text("Connecting to Anchor...");
+    } else if (!IsOnlineReady()) {
+        ImGui::Text("Connected; waiting for room assignment...");
+    } else {
+        ImGui::TextColored(ImVec4(0.35f, 0.9f, 0.45f, 1.0f),
+                           "Connected - peer ID: %u", GetOnlinePeerId());
+    }
+
+    ImGui::TextWrapped("Online sessions currently support one Link per game instance and up to four peers per room. The online adapter, scene transitions, remote interactions and camera presentation are not yet validated between real game clients.");
+}
+
+void RegisterOcarina4TimeMenu() {
+    const auto menu = SohGui::GetSohMenu();
+    if (menu == nullptr) {
+        return;
+    }
+
+    WidgetPath path = { "Network", "Ocarina 4 Time", SECTION_COLUMN_1 };
+    menu->AddSidebarEntry("Network", path.sidebarName, 1U);
+    menu->AddWidget(path, "Ocarina 4 Time Settings", WIDGET_CUSTOM)
+        .CustomFunction(DrawOcarina4TimeMenu)
+        .HideInSearch(true);
+}
+
+static RegisterMenuInitFunc sOcarina4TimeMenuInit(RegisterOcarina4TimeMenu);
+
+} // namespace
+} // namespace Ocarina4Time
