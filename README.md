@@ -87,7 +87,7 @@ O caminho de integração agora tem um `CMakeLists.txt` próprio. No `CMakeLists
 add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
 ```
 
-Antes de compilar a integração, aplique `integration/shipwright/patches/shipwright-pause-menu-draw-hook.patch` a um fork Shipwright para registrar o desenho após a pausa nativa. Depois esse subdiretório anexa o núcleo, os adaptadores e o painel ao target `soh` sem precisar copiar fontes manualmente. O painel `Network → Ocarina 4 Time` controla runtime, modo de tela e conexão Anchor. A aparência é editada dentro do jogo: abra a pausa e pressione `L`; o direcional para cima/baixo escolhe o jogador e esquerda/direita altera a túnica. O override é aplicado no ciclo `OnPlayDrawBegin`/`OnPlayDrawEnd` e restaurado após o desenho. A primeira versão do painel ainda precisa de build integrado e validação visual, enquanto a personalização dos 18 slots ainda não está ligada ao renderer.
+Antes de compilar a integração, aplique `integration/shipwright/patches/shipwright-pause-menu-draw-hook.patch` a um fork Shipwright para registrar o desenho após a pausa nativa. Depois esse subdiretório anexa o núcleo, os adaptadores e o painel ao target `soh` sem precisar copiar fontes manualmente. O painel `Network → Ocarina 4 Time` controla runtime, modo de tela e conexão Anchor. A aparência é editada dentro do jogo: abra a pausa e pressione `C-baixo` para abrir/fechar; `C-cima` percorre os jogadores e `C-esquerda/C-direita` altera a túnica. O override é aplicado no ciclo `OnPlayDrawBegin`/`OnPlayDrawEnd` e restaurado após o desenho. A primeira versão do painel ainda precisa de build integrado e validação visual, enquanto a personalização dos 18 slots ainda não está ligada ao renderer.
 
 ## Regras
 
