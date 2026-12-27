@@ -30,6 +30,7 @@ int sCoopAvatarActorId = -1;
 std::array<party::PlayerFrameInput, party::kMaxLocalPlayers> sInputs{};
 std::array<float, party::kMaxLocalPlayers> sCameraYaw{};
 std::array<bool, party::kMaxLocalPlayers> sInputReady{};
+std::array<party::PlayerMotion, party::kMaxLocalPlayers> sLastMotion{};
 party::PlayerContextRegistry* sPlayerContexts = nullptr;
 
 void CoopAvatarActor_Init(Actor* actor, PlayState* play);
@@ -63,6 +64,14 @@ Actor* FindAvatar(PlayState* play, std::uint8_t playerId) {
         actor = actor->next;
     }
     return nullptr;
+}
+
+Actor* FindPlayerActor(PlayState* play, std::uint8_t playerId) {
+    if (playerId == 0U) {
+        Player* mainPlayer = play != nullptr ? GET_PLAYER(play) : nullptr;
+        return mainPlayer != nullptr ? &mainPlayer->actor : nullptr;
+    }
+    return FindAvatar(play, playerId);
 }
 
 bool RegisterAvatarActor() {
@@ -121,6 +130,7 @@ void CoopAvatarActor_Destroy(Actor* actor, PlayState* play) {
     if (playerId < party::kMaxLocalPlayers) {
         sInputReady[playerId] = false;
         sInputs[playerId] = {};
+        sLastMotion[playerId] = party::PlayerMotion::Free;
         // Actor_Delete frees this allocation immediately after the destroy callback.
         // Clear the registry token here so no context keeps a dangling actor pointer.
         if (sPlayerContexts != nullptr) {
@@ -146,6 +156,68 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
         return;
     }
 
+    party::PlayerContext* context = sPlayerContexts != nullptr ? sPlayerContexts->Get(playerId) : nullptr;
+    if (context == nullptr) {
+        Actor_Kill(actor);
+        return;
+    }
+
+    if (context->player.motion == party::PlayerMotion::Carried && context->player.carriedBy.has_value()) {
+        Actor* carrier = FindPlayerActor(play, *context->player.carriedBy);
+        if (carrier == nullptr) {
+            context->player.carriedBy.reset();
+            context->player.motion = party::PlayerMotion::Free;
+        } else {
+            const float carrierYaw = static_cast<float>(carrier->shape.rot.y) * (kPi / 32768.0F);
+            actor->world.pos.x = carrier->world.pos.x + std::sin(carrierYaw) * 24.0F;
+            actor->world.pos.y = carrier->world.pos.y + 40.0F;
+            actor->world.pos.z = carrier->world.pos.z + std::cos(carrierYaw) * 24.0F;
+            actor->world.rot.y = carrier->shape.rot.y;
+            actor->shape.rot.y = carrier->shape.rot.y;
+            actor->speedXZ = 0.0F;
+            actor->velocity = {};
+            actor->gravity = 0.0F;
+            actor->bgCheckFlags &= ~BGCHECKFLAG_GROUND;
+            sLastMotion[playerId] = party::PlayerMotion::Carried;
+            Actor_SetFocus(actor, 50.0F);
+            LinkAnimation_Update(play, &player->skelAnime);
+            return;
+        }
+    }
+
+    if (context->player.motion == party::PlayerMotion::Airborne &&
+        sLastMotion[playerId] != party::PlayerMotion::Airborne) {
+        const float tossX = context->player.velocity.x / 60.0F;
+        const float tossZ = context->player.velocity.z / 60.0F;
+        actor->speedXZ = std::hypot(tossX, tossZ);
+        actor->world.rot.y = static_cast<s16>(std::lround(std::atan2(tossX, tossZ) * (32768.0F / kPi)));
+        actor->shape.rot.y = actor->world.rot.y;
+        actor->velocity.y = context->player.velocity.y / 60.0F;
+        actor->gravity = -1.0F;
+        actor->bgCheckFlags &= ~BGCHECKFLAG_GROUND;
+    } else if (sLastMotion[playerId] == party::PlayerMotion::Carried ||
+               sLastMotion[playerId] == party::PlayerMotion::Airborne) {
+        actor->gravity = -1.0F;
+        actor->speedXZ = 0.0F;
+        actor->velocity.y = 0.0F;
+        actor->bgCheckFlags &= ~BGCHECKFLAG_GROUND;
+    }
+
+    if (context->player.motion == party::PlayerMotion::Airborne) {
+        Actor_MoveXZGravity(actor);
+        Actor_UpdateBgCheckInfo(play, actor, 26.0F, 6.0F, 100.0F, 7);
+        if ((actor->bgCheckFlags & BGCHECKFLAG_GROUND) != 0 && actor->velocity.y <= 0.0F) {
+            context->player.motion = party::PlayerMotion::Free;
+            context->player.velocity = {};
+            actor->speedXZ = 0.0F;
+            actor->velocity.y = 0.0F;
+        }
+        sLastMotion[playerId] = context->player.motion;
+        Actor_SetFocus(actor, 50.0F);
+        LinkAnimation_Update(play, &player->skelAnime);
+        return;
+    }
+
     party::PlayerFrameInput input{};
     if (sInputReady[playerId]) {
         input = sInputs[playerId];
@@ -163,6 +235,8 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
     // Shipwright owns gravity and scene collision.
     Actor_MoveXZGravity(actor);
     Actor_UpdateBgCheckInfo(play, actor, 26.0F, 6.0F, 100.0F, 7);
+    sLastMotion[playerId] = party::PlayerMotion::Free;
+    Actor_SetFocus(actor, 50.0F);
     // play->playerInit initializes the model-specific wait animation from
     // modelAnimType. Advance it through Link's native animation path without
     // executing the global Player_Update callback.
@@ -258,7 +332,13 @@ void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime) {
         sCameraYaw[playerId] = context->camera.yaw;
         sInputReady[playerId] = true;
 
-        PublishActorState(*context, actor);
+        // Preserve the runtime's carry/toss state until the actor update applies it.
+        // Once an airborne throw is being simulated, publish engine motion normally.
+        if (context->player.motion == party::PlayerMotion::Free ||
+            (context->player.motion == party::PlayerMotion::Airborne &&
+             sLastMotion[playerId] == party::PlayerMotion::Airborne)) {
+            PublishActorState(*context, actor);
+        }
         contexts.BindActor(playerId, reinterpret_cast<std::uintptr_t>(actor));
     }
 }
