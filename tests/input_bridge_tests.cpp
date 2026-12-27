@@ -33,6 +33,17 @@ int main() {
     assert(joins[0].type == SessionEventType::Joined && joins[0].playerId == 0);
     assert(joins[2].type == SessionEventType::Joined && joins[2].playerId == 2);
     assert(session.GetPlayerCount() == 2);
+
+    // A secondary controller that joins before port 0 keeps its physical ID.
+    LocalSession secondaryOnly;
+    ControllerPadArray secondaryPads{};
+    secondaryPads[2].connected = true;
+    secondaryPads[2].pressedButtons = 0x00001000U;
+    const SessionEventArray secondaryJoin = UpdateLocalSession(secondaryOnly, secondaryPads);
+    assert(secondaryJoin[2].type == SessionEventType::Joined);
+    assert(secondaryJoin[2].playerId == 2U);
+    assert(secondaryOnly.GetPlayer(0U) == nullptr);
+    assert(secondaryOnly.GetPlayer(2U) != nullptr);
     // Player 0 keeps Start for the original pause menu; secondary Start is
     // consumed as the join gesture.
     assert((firstSample[0].pressedButtons & 0x00001000U) != 0U);
@@ -60,8 +71,8 @@ int main() {
     const PlayerInputArray actionInputs = ReadPlayerInputs(session, actionSample);
     assert(actionInputs[0].attackHeld && !actionInputs[0].attackPressed);
     assert(actionInputs[0].tossPressed && !actionInputs[0].grabPressed);
-    assert(actionInputs[1].interactPressed && actionInputs[1].grabPressed);
-    assert(!actionInputs[1].attackHeld && !actionInputs[1].tossPressed);
+    assert(actionInputs[2].interactPressed && actionInputs[2].grabPressed);
+    assert(!actionInputs[2].attackHeld && !actionInputs[2].tossPressed);
 
     ControllerPadArray disconnected = sampler.Sample(physicalPads, 4, 0x01U);
     const SessionEventArray leaves = UpdateLocalSession(session, disconnected);
