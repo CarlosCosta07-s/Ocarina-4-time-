@@ -17,7 +17,9 @@
 #include <chrono>
 #include <cmath>
 #include <memory>
+#include <limits>
 #include <string>
+#include <vector>
 
 extern "C" {
 #include "variables.h"
@@ -133,7 +135,7 @@ void UpdateOnlineRelay() {
                     continue;
                 }
                 const std::uint64_t peerId = peer.value("clientId", std::uint64_t{0});
-                if (peerId > 0U && peerId <= UINT32_MAX && peerId != localPeerId) {
+                if (peerId > 0U && peerId <= std::numeric_limits<std::uint32_t>::max() && peerId != localPeerId) {
                     peers.push_back(static_cast<std::uint32_t>(peerId));
                 }
             }
