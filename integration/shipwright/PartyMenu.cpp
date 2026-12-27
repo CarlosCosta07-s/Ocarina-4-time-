@@ -119,10 +119,15 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
         ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f), "Server port must be between 1 and 65535.");
     }
 
+    const bool validOnlineConfiguration =
+        IsValidRoomCode(roomCode) && !host.empty() && configuredPort >= 1 && configuredPort <= 65535;
+
     ImGui::Spacing();
     ImGui::SeparatorText("Connection status");
     if (!onlineEnabled) {
         ImGui::TextDisabled("Offline");
+    } else if (!validOnlineConfiguration) {
+        ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f), "Configuration incomplete.");
     } else if (IsOnlineCapacityRejected()) {
         ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.25f, 1.0f),
                            "Room is full: this client is outside the active four-player roster.");
