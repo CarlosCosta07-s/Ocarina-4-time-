@@ -38,26 +38,31 @@ SessionEventArray UpdateLocalSession(LocalSession& session, ControllerPadArray& 
         }
     }
 
-    if (joinButtonMask == 0U) {
-        return events;
+    // Port 0 is always the native Link controller in Shipwright. Register it
+    // as player 0 as soon as it is connected, but preserve Start for the
+    // original pause menu.
+    if (pads[0].connected && !session.FindPlayerForControllerPort(0U).has_value()) {
+        const JoinResult result = session.JoinControllerPort(0U);
+        if (result == JoinResult::Joined) {
+            events[0] = {SessionEventType::Joined, result, 0U, 0U};
+        }
     }
 
-    for (std::uint8_t port = 0; port < kMaxControllerPorts; ++port) {
+    // Secondary ports join explicitly with Start. Their player IDs are fixed
+    // to their physical port numbers; unused lower ports remain empty.
+    for (std::uint8_t port = 1; port < kMaxControllerPorts; ++port) {
         RawPadState& pad = pads[port];
         if (!pad.connected || session.FindPlayerForControllerPort(port).has_value() ||
-            (pad.pressedButtons & joinButtonMask) == 0U) {
+            joinButtonMask == 0U || (pad.pressedButtons & joinButtonMask) == 0U) {
             continue;
         }
 
         const JoinResult result = session.JoinControllerPort(port);
         if (result == JoinResult::Joined) {
-            const auto playerId = session.FindPlayerForControllerPort(port);
-            if (playerId.has_value()) {
-                events[port] = {SessionEventType::Joined, result, *playerId, port};
-            }
+            events[port] = {SessionEventType::Joined, result, port, port};
             pad.pressedButtons &= ~joinButtonMask;
         } else {
-            events[port] = {SessionEventType::JoinRejected, result, 0, port};
+            events[port] = {SessionEventType::JoinRejected, result, port, port};
         }
     }
 
