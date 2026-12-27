@@ -103,9 +103,10 @@ PartyFrameResult PartyRuntime::TickPads(ControllerPadArray pads, int outputWidth
                                         const CameraRigSettings& cameraSettings,
                                         TwoPlayerLayout twoPlayerLayout) {
     PartyFrameResult result{};
-    if (mOnlineSession.IsInRoom()) {
+    if (mOnlineSession.IsInRoom() || mOnlineControlsReserved) {
         // Online sessions currently use one character per network connection;
-        // reserve slots 1-3 for remote peers while preserving local Link on port 0.
+        // reserve slots 1-3 from the moment online mode is requested, including
+        // connection and reconnection periods, while preserving local Link on port 0.
         for (std::uint8_t port = 1; port < kMaxControllerPorts; ++port) {
             pads[port] = {};
         }
@@ -241,6 +242,14 @@ DisplayMode PartyRuntime::GetDisplayMode() const {
     return mDisplayMode;
 }
 
+void PartyRuntime::SetOnlineControlsReserved(bool reserved) {
+    mOnlineControlsReserved = reserved;
+}
+
+bool PartyRuntime::AreOnlineControlsReserved() const {
+    return mOnlineControlsReserved;
+}
+
 const CameraRig& PartyRuntime::GetSharedCameraRig() const {
     return mSharedCamera;
 }
@@ -253,6 +262,7 @@ void PartyRuntime::Reset() {
     mInputAdapter.Reset();
     mSession.Reset();
     mOnlineSession.Reset();
+    mOnlineControlsReserved = false;
     mContexts.Reset();
     mSharedCamera = {};
     mSharedCameraDistance = kSharedCameraBaseDistance;
