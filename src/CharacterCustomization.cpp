@@ -330,6 +330,7 @@ bool BuildCharacterAssembly(const CharacterAppearance& appearance,
             resolved.partId = definition->id;
             resolved.slot = definition->slot;
             resolved.targetAttachment = fragment.targetAttachment;
+            resolved.replaceTargetLimb = fragment.replaceTargetLimb;
             resolved.sourceModelName = fragment.sourceModelName.empty()
                                            ? definition->sourceModelName
                                            : fragment.sourceModelName;
