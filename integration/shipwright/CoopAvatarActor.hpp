@@ -10,4 +10,8 @@ namespace Ocarina4Time {
 // current contexts. Player 0 remains the original Shipwright Link actor.
 void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime);
 
+// Applies carry/toss state to the original Link actor after its native update.
+// Secondary avatars are handled by CoopAvatarActor_Update.
+void CoopAvatarActor_UpdateMainPlayerInteraction(PlayState* play, party::PartyRuntime& runtime);
+
 } // namespace Ocarina4Time
