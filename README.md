@@ -2,7 +2,7 @@
 
 Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo suporta até quatro jogadores locais e até quatro participantes por sessão online via relay Anchor.
 
-> Estado atual: núcleo experimental 0.12.1, com melhorias de estabilidade local e online. O modo local possui até quatro controles, tela única compartilhada ou tela dividida, e permite agarrar/carregar/arremessar jogadores em ambos os sentidos, inclusive o Link original. O protótipo online usa sessão por relay Anchor, snapshots de posição, pose esquelética e equipamento básico, seleção determinística de até quatro participantes e proteção da fila contra pacotes antigos após reconexão. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge nos hooks `OnGameFrameUpdate` e `OnPlayerUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável. O protótipo online agora possui sessão, cliente do relay Anchor e snapshots de personagens, mas ainda não foi validado entre duas instâncias do jogo e não deve ser anunciado como multiplayer online funcional. As poses recebidas já incluem 24 rotações de esqueleto e dados básicos de aparência/equipamento.
+> Estado atual: núcleo experimental 0.12.1, com melhorias de estabilidade local e online. O modo local possui até quatro controles, tela única compartilhada ou tela dividida, e permite agarrar/carregar/arremessar jogadores em ambos os sentidos, inclusive o Link original. O protótipo online usa sessão por relay Anchor, snapshots de posição, pose esquelética e equipamento básico, seleção determinística de até quatro participantes e proteção da fila contra pacotes antigos após reconexão. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge nos hooks `OnGameFrameUpdate` e `OnPlayerUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável. O protótipo online agora possui sessão, cliente do relay Anchor e snapshots de personagens, mas ainda não foi validado entre duas instâncias do jogo e não deve ser anunciado como multiplayer online funcional. As poses recebidas já incluem 24 rotações de esqueleto e dados básicos de aparência/equipamento. O painel também oferece customização visual de túnica independente para cada slot local, aplicada apenas durante o desenho e enviada aos participantes online.
 
 ## Recursos do núcleo independente
 
@@ -37,11 +37,12 @@ Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo
 | Ciclo por frame (entrada → lobby → contexto → câmera) | Implementado e testado no núcleo |
 | Seleção de tela única ou tela dividida via API do runtime | Implementada e testada no núcleo |
 | Câmera compartilhada com enquadramento dinâmico do grupo | Implementada e testada no núcleo |
-| Painel `Network → Ocarina 4 Time` no menu do Shipwright | Implementado: ativação, modo de tela, host/porta, nome, código e estado online; composição real dos viewports ainda pendente |
+| Painel `Network → Ocarina 4 Time` no menu do Shipwright | Implementado: ativação, modo de tela, customização de aparência por jogador, host/porta, nome, código e estado online; composição real dos viewports ainda pendente |
 | Contextos independentes por jogador | Implementados e testados no núcleo |
 | Simulador de movimento independente por jogador | Implementado e testado como protótipo isolado; não conectado à física do jogo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
+| Customização visual por jogador | Seletor independente de túnica (equipada, Kokiri, Goron ou Zora); alteração limitada ao ciclo de renderização e aparência enviada no snapshot online |
 | Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas e aprovadas na CI do núcleo, incluindo carregar/arremessar o Link |
 | Seleção de alvo e saneamento de vínculos | Implementados no núcleo; testes adicionados |
 | Limite vertical para agarrar | Implementado: alcance vertical máximo de 64 unidades no runtime |
@@ -83,7 +84,7 @@ O caminho de integração agora tem um `CMakeLists.txt` próprio. No `CMakeLists
 add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
 ```
 
-Esse subdiretório anexa o núcleo, os adaptadores e o painel ao target `soh` sem precisar copiar fontes manualmente. O painel fica em `Network → Ocarina 4 Time` e controla `gEnhancements.Ocarina4TimeEnabled` (padrão `0`), `gEnhancements.Ocarina4TimeDisplayMode` (`0` = tela dividida, `1` = tela única) e as CVars da conexão Anchor. A escolha de layout já está disponível no menu, mas a câmera e os viewports ainda não foram ligados ao renderer.
+Esse subdiretório anexa o núcleo, os adaptadores e o painel ao target `soh` sem precisar copiar fontes manualmente. O painel fica em `Network → Ocarina 4 Time` e controla `gEnhancements.Ocarina4TimeEnabled` (padrão `0`), `gEnhancements.Ocarina4TimeDisplayMode` (`0` = tela dividida, `1` = tela única), as opções `Ocarina4TimeCustomizationEnabled`/`Ocarina4TimePlayer1Tunic` a `Player4Tunic` e as CVars da conexão Anchor. As opções de túnica são visuais: o override é aplicado no ciclo `OnPlayDrawBegin`/`OnPlayDrawEnd` e restaurado após o desenho. A escolha de layout já está disponível no menu, mas a câmera e os viewports ainda não foram ligados ao renderer.
 
 ## Regras
 
