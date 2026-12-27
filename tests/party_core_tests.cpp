@@ -83,6 +83,17 @@ int main() {
     assert(TryGrab(players, 0, 1));
     assert(players[0].carrying == 1);
     assert(players[1].motion == PlayerMotion::Carried);
+
+    InteractionRules invalidCarryOffset = verticalRules;
+    invalidCarryOffset.carryOffsetY = std::nanf("");
+    std::vector<PlayerState> invalidCarryPlayers = {player0, player1};
+    assert(!TryGrab(invalidCarryPlayers, 0, 1, invalidCarryOffset));
+
+    InteractionRules invalidToss = verticalRules;
+    invalidToss.tossSpeed = std::nanf("");
+    assert(!TossCarried(players, 0, invalidToss));
+    assert(players[0].carrying == 1);
+    assert(players[1].carriedBy == 0U);
     players[0].position = {4.0F, 2.0F, 8.0F};
     UpdateCarriedPlayers(players, 1.15F, 24.0F);
     assert(std::fabs(players[1].position.x - 4.0F) < 0.0001F);
@@ -97,6 +108,16 @@ int main() {
     }
     assert(players[1].motion == PlayerMotion::Free);
     assert(players[1].position.y == 0.0F);
+
+    PlayerState airborne;
+    airborne.id = 4;
+    airborne.motion = PlayerMotion::Airborne;
+    airborne.velocity = {1.0F, 2.0F, 3.0F};
+    std::vector<PlayerState> invalidDelta = {airborne};
+    UpdateInteractions(invalidDelta, std::nanf(""));
+    assert(std::isfinite(invalidDelta[0].position.x));
+    assert(std::isfinite(invalidDelta[0].position.y));
+    assert(std::isfinite(invalidDelta[0].position.z));
 
     PlayerState carrier;
     carrier.id = 2;
