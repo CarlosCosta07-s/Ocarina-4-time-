@@ -701,6 +701,8 @@ bool BuildCharacterPartDefinitionFromLimb(
             sourceAnchor, targetAnchor, rotationOffsetRadians, fragment)) {
         return false;
     }
+    fragment.sourceModelName = skeleton.displayName;
+    fragment.sourceSkeletonPath = skeleton.resourcePath;
     fragment.sourceDisplayListPath = canonicalLimb->primaryDisplayListPath;
     fragment.secondaryDisplayListPath = canonicalLimb->secondaryDisplayListPath;
 
