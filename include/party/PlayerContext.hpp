@@ -2,6 +2,7 @@
 
 #include "party/CameraRig.hpp"
 #include "party/InputBridge.hpp"
+#include "party/OnlineSession.hpp"
 #include "party/SplitScreen.hpp"
 #include "party/Types.hpp"
 
@@ -21,6 +22,9 @@ enum class GlobalAction : std::uint8_t {
 
 struct PlayerContext {
     bool active = false;
+    bool remote = false;
+    std::uint16_t remoteSceneId = 0;
+    std::int16_t remoteRoomId = -1;
     std::uint8_t playerId = 0;
     std::uint8_t controllerPort = 0;
     std::uintptr_t actorToken = 0;
@@ -35,6 +39,9 @@ class PlayerContextRegistry {
     void Sync(const LocalSession& session, const PlayerInputArray& inputs, int outputWidth,
               int outputHeight, TwoPlayerLayout twoPlayerLayout = TwoPlayerLayout::SideBySide,
               DisplayMode displayMode = DisplayMode::SplitScreen);
+    void SyncRemote(const OnlineSession& onlineSession, int outputWidth, int outputHeight,
+                    TwoPlayerLayout twoPlayerLayout = TwoPlayerLayout::SideBySide,
+                    DisplayMode displayMode = DisplayMode::SplitScreen);
     void UpdateCameras(float deltaSeconds, const CameraRigSettings& settings = {});
 
     bool BindActor(std::uint8_t playerId, std::uintptr_t actorToken);
