@@ -1,0 +1,63 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace Ocarina4Time {
+
+enum class CharacterAssetSkeletonKind : std::uint8_t {
+    Normal,
+    Flex,
+    Curve,
+    Unknown,
+};
+
+enum class CharacterAssetLimbKind : std::uint8_t {
+    Standard,
+    Lod,
+    Skin,
+    Curve,
+    Unsupported,
+};
+
+struct CharacterAssetLimb {
+    std::uint16_t hookLimbIndex = 0U;
+    std::string resourcePath{};
+    CharacterAssetLimbKind kind = CharacterAssetLimbKind::Unsupported;
+    bool hasDisplayList = false;
+    bool requiresSkinning = false;
+    std::int16_t jointX = 0;
+    std::int16_t jointY = 0;
+    std::int16_t jointZ = 0;
+};
+
+struct CharacterAssetSkeleton {
+    std::string resourcePath{};
+    std::string displayName{};
+    CharacterAssetSkeletonKind skeletonKind = CharacterAssetSkeletonKind::Unknown;
+    std::uint16_t limbCount = 0U;
+    std::uint16_t drawableLimbCount = 0U;
+    std::uint16_t skinnedLimbCount = 0U;
+    std::vector<CharacterAssetLimb> limbs{};
+};
+
+struct CharacterAssetScanResult {
+    bool scanned = false;
+    bool truncated = false;
+    std::size_t examinedResourceCount = 0U;
+    std::size_t rejectedSkeletonCount = 0U;
+    std::vector<CharacterAssetSkeleton> skeletons{};
+    std::string statusMessage{};
+};
+
+// The scan is intentionally user-triggered because reading the archive index
+// and opening skeleton resources can be expensive on slower devices.
+void ScanCharacterAssetLibrary();
+const CharacterAssetScanResult& GetCharacterAssetScanResult();
+
+const char* GetCharacterAssetSkeletonKindName(CharacterAssetSkeletonKind kind);
+const char* GetCharacterAssetLimbKindName(CharacterAssetLimbKind kind);
+
+} // namespace Ocarina4Time
