@@ -24,8 +24,8 @@ float DistanceSquaredXZ(const Vec3& a, const Vec3& b) {
 bool TryGrab(std::vector<PlayerState>& players, std::uint8_t carrierId, std::uint8_t targetId,
              const InteractionRules& rules) {
     if (carrierId == targetId || !std::isfinite(rules.grabRange) ||
-        !std::isfinite(rules.grabVerticalRange) || rules.grabRange < 0.0F ||
-        rules.grabVerticalRange < 0.0F) {
+        !std::isfinite(rules.grabVerticalRange) || !std::isfinite(rules.carryOffsetY) ||
+        rules.grabRange < 0.0F || rules.grabVerticalRange < 0.0F) {
         return false;
     }
 
@@ -69,8 +69,8 @@ bool TossCarried(std::vector<PlayerState>& players, std::uint8_t carrierId,
 
     float dirX = carrier->facingX;
     float dirZ = carrier->facingZ;
-    const float magnitude = std::sqrt(dirX * dirX + dirZ * dirZ);
-    if (magnitude > 0.0001F) {
+    const float magnitude = std::hypot(dirX, dirZ);
+    if (std::isfinite(magnitude) && magnitude > 0.0001F) {
         dirX /= magnitude;
         dirZ /= magnitude;
     } else {
@@ -84,9 +84,16 @@ bool TossCarried(std::vector<PlayerState>& players, std::uint8_t carrierId,
         return false;
     }
 
+    const Vec3 tossVelocity{dirX * rules.tossSpeed, rules.tossLift, dirZ * rules.tossSpeed};
+    if (!std::isfinite(tossVelocity.x) || !std::isfinite(tossVelocity.y) ||
+        !std::isfinite(tossVelocity.z)) {
+        carrier->carrying = target->id;
+        return false;
+    }
+
     target->carriedBy.reset();
     target->motion = PlayerMotion::Airborne;
-    target->velocity = {dirX * rules.tossSpeed, rules.tossLift, dirZ * rules.tossSpeed};
+    target->velocity = tossVelocity;
     return true;
 }
 
@@ -148,7 +155,10 @@ void UpdateCarriedPlayers(std::vector<PlayerState>& players, float carryOffsetY,
 
 void UpdateInteractions(std::vector<PlayerState>& players, float deltaSeconds,
                         const InteractionRules& rules) {
-    const float dt = std::clamp(deltaSeconds, 0.0F, 0.05F);
+    const float dt = std::isfinite(deltaSeconds) ? std::clamp(deltaSeconds, 0.0F, 0.05F) : 0.0F;
+    const float gravity = std::isfinite(rules.gravity) ? rules.gravity : 13.0F;
+    const float floorY = std::isfinite(rules.floorY) ? rules.floorY : 0.0F;
+    const float carryOffsetY = std::isfinite(rules.carryOffsetY) ? rules.carryOffsetY : 0.0F;
 
     for (PlayerState& player : players) {
         if (player.motion == PlayerMotion::Carried && player.carriedBy.has_value()) {
@@ -160,7 +170,7 @@ void UpdateInteractions(std::vector<PlayerState>& players, float deltaSeconds,
                 player.carriedBy.reset();
                 player.motion = PlayerMotion::Free;
             } else {
-                player.position = {it->position.x, it->position.y + rules.carryOffsetY, it->position.z};
+                player.position = {it->position.x, it->position.y + carryOffsetY, it->position.z};
             }
         }
 
@@ -168,10 +178,10 @@ void UpdateInteractions(std::vector<PlayerState>& players, float deltaSeconds,
             player.position.x += player.velocity.x * dt;
             player.position.y += player.velocity.y * dt;
             player.position.z += player.velocity.z * dt;
-            player.velocity.y -= rules.gravity * dt;
+            player.velocity.y -= gravity * dt;
 
-            if (player.position.y <= rules.floorY) {
-                player.position.y = rules.floorY;
+            if (player.position.y <= floorY) {
+                player.position.y = floorY;
                 player.velocity = {};
                 player.motion = PlayerMotion::Free;
             }
