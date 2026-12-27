@@ -69,7 +69,13 @@ Consulte docs/INPUT_PIPELINE.md, docs/PARTY_RUNTIME.md, docs/DISPLAY_MODES.md, d
 
 ## Ativação experimental no fork
 
-O bridge lê `gEnhancements.Ocarina4TimeEnabled` (padrão `0`, desligado) e `gEnhancements.Ocarina4TimeDisplayMode` (`0` = tela dividida, `1` = tela única). A tela de configurações ainda não foi adicionada; por enquanto, os valores podem ser definidos no arquivo de CVars do Shipwright. Para usar o bridge, os arquivos `integration/shipwright/CoopAvatarActor.cpp` e `PartyRuntimeBridge.cpp` precisam entrar no target C++ do fork, junto com o núcleo `ocarina_4_time_core`.
+O caminho de integração agora tem um `CMakeLists.txt` próprio. No `CMakeLists.txt` raiz do Shipwright, logo depois de `add_subdirectory(soh)`, adicione:
+
+```cmake
+add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
+```
+
+Esse subdiretório anexa o núcleo e os adaptadores ao target `soh` sem precisar copiar fontes manualmente. O bridge lê `gEnhancements.Ocarina4TimeEnabled` (padrão `0`, desligado) e `gEnhancements.Ocarina4TimeDisplayMode` (`0` = tela dividida, `1` = tela única). A tela de configurações ainda não foi adicionada; por enquanto, os valores podem ser definidos no arquivo de CVars do Shipwright.
 
 ## Regras
 
