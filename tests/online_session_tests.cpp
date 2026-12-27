@@ -28,6 +28,13 @@ int main() {
     first.player.position = {12.0F, 34.0F, 56.0F};
     first.player.facingX = 0.5F;
     first.player.facingZ = 1.0F;
+    first.hasVisualState = true;
+    first.visual.linkAge = 0U;
+    first.visual.jointTable[7] = {120, -240, 360};
+    first.visual.currentBoots = 2U;
+    first.visual.currentTunic = 1U;
+    first.visual.modelGroup = 4U;
+    first.visual.unknown85C = 12.5F;
     assert(session.ApplyRemoteSnapshot(first, 1000U) == OnlineSessionResult::Success);
 
     const RemotePlayer* remote = session.GetRemotePlayer(1U);
@@ -37,6 +44,12 @@ int main() {
     assert(remote->player.facingX > 0.44F && remote->player.facingX < 0.45F);
     assert(remote->player.facingZ > 0.89F && remote->player.facingZ < 0.90F);
     assert(remote->sceneId == 7U && remote->roomId == 2);
+    assert(remote->hasVisualState);
+    assert(remote->visual.linkAge == 0U);
+    assert(remote->visual.jointTable[7].y == -240);
+    assert(remote->visual.currentBoots == 2U);
+    assert(remote->visual.modelGroup == 4U);
+    assert(remote->visual.unknown85C == 12.5F);
 
     assert(session.ApplyRemoteSnapshot(first, 1100U) == OnlineSessionResult::StaleSnapshot);
     first.sequence = 2U;
@@ -52,6 +65,13 @@ int main() {
     first.player.motion = PlayerMotion::Carried;
     first.player.carriedBy.reset();
     assert(session.ApplyRemoteSnapshot(first, 1300U) == OnlineSessionResult::InvalidSnapshot);
+    first.player.motion = PlayerMotion::Free;
+    first.sequence = 4U;
+    first.visual.linkAge = 2U;
+    assert(session.ApplyRemoteSnapshot(first, 1400U) == OnlineSessionResult::InvalidSnapshot);
+    first.visual.linkAge = 1U;
+    first.visual.unknown85C = std::numeric_limits<float>::infinity();
+    assert(session.ApplyRemoteSnapshot(first, 1500U) == OnlineSessionResult::InvalidSnapshot);
 
     assert(session.ExpireRemotePlayers(6199U) == 0U);
     assert(session.ExpireRemotePlayers(6200U) == (1U << 1U));
