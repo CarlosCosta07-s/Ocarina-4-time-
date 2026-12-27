@@ -161,7 +161,7 @@ int main() {
     assert(passenger->player.motion == PlayerMotion::Airborne);
     assert(!passenger->player.carriedBy.has_value());
     assert(std::fabs(passenger->player.velocity.z - 420.0F) < 0.0001F);
-    assert(std::fabs(passenger->player.velocity.y - 420.0F) < 0.0001F);
+    assert(std::fabs(passenger->player.velocity.y - 720.0F) < 0.0001F);
 
     // The runtime chooses the nearest eligible secondary player.
     runtime.Reset();
