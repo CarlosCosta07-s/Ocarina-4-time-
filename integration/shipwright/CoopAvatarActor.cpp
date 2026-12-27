@@ -377,6 +377,77 @@ void PublishActorState(party::PlayerContext& context, const Actor* actor) {
 
 } // namespace
 
+void CoopAvatarActor_UpdateMainPlayerInteraction(PlayState* play, party::PartyRuntime& runtime) {
+    if (play == nullptr || GET_PLAYER(play) == nullptr) {
+        sLastMotion[0] = party::PlayerMotion::Free;
+        return;
+    }
+
+    Player* player = GET_PLAYER(play);
+    party::PlayerContext* context = runtime.GetContexts().Get(0U);
+    if (context == nullptr || context->remote) {
+        sLastMotion[0] = party::PlayerMotion::Free;
+        return;
+    }
+
+    Actor* actor = &player->actor;
+    if (context->player.motion == party::PlayerMotion::Carried &&
+        context->player.carriedBy.has_value()) {
+        actor->world.pos.x = context->player.position.x;
+        actor->world.pos.y = context->player.position.y;
+        actor->world.pos.z = context->player.position.z;
+
+        const float yaw = std::atan2(context->player.facingX, context->player.facingZ);
+        const s16 facing = static_cast<s16>(std::lround(yaw * (32768.0F / kPi)));
+        actor->world.rot.y = facing;
+        actor->shape.rot.y = facing;
+        actor->speedXZ = 0.0F;
+        actor->velocity = {};
+        actor->gravity = 0.0F;
+        actor->bgCheckFlags &= ~BGCHECKFLAG_GROUND;
+        sLastMotion[0] = party::PlayerMotion::Carried;
+        return;
+    }
+
+    if (context->player.motion == party::PlayerMotion::Airborne) {
+        if (sLastMotion[0] != party::PlayerMotion::Airborne) {
+            const float horizontalX = context->player.velocity.x / 60.0F;
+            const float horizontalZ = context->player.velocity.z / 60.0F;
+            actor->speedXZ = std::hypot(horizontalX, horizontalZ);
+            if (actor->speedXZ > 0.0001F) {
+                const s16 facing = static_cast<s16>(
+                    std::lround(std::atan2(horizontalX, horizontalZ) * (32768.0F / kPi)));
+                actor->world.rot.y = facing;
+                actor->shape.rot.y = facing;
+            }
+            actor->velocity.y = context->player.velocity.y / 60.0F;
+            actor->gravity = -1.0F;
+            actor->bgCheckFlags &= ~BGCHECKFLAG_GROUND;
+        }
+
+        if ((actor->bgCheckFlags & BGCHECKFLAG_GROUND) != 0 && actor->velocity.y <= 0.0F) {
+            context->player.motion = party::PlayerMotion::Free;
+            context->player.velocity = {};
+            actor->speedXZ = 0.0F;
+            actor->velocity.y = 0.0F;
+            sLastMotion[0] = party::PlayerMotion::Free;
+            return;
+        }
+
+        sLastMotion[0] = party::PlayerMotion::Airborne;
+        return;
+    }
+
+    if (sLastMotion[0] == party::PlayerMotion::Carried) {
+        // Restore native gravity when an invalid/disconnected carry link is
+        // sanitized by PartyRuntime.
+        actor->gravity = -1.0F;
+        actor->speedXZ = 0.0F;
+        actor->velocity = {};
+    }
+    sLastMotion[0] = party::PlayerMotion::Free;
+}
+
 void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime) {
     if (play == nullptr) {
         return;
