@@ -40,5 +40,5 @@ diff --git a/soh/src/code/z_play.c b/soh/src/code/z_play.c
          KaleidoScopeCall_Draw(play);
 +        GameInteractor_ExecuteOnPauseMenuDraw();
      }
-
+ 
      if (gSaveContext.gameMode == GAMEMODE_NORMAL) {
