@@ -1,8 +1,12 @@
 #include "CharacterModelRenderer.hpp"
 
+#include "party/CharacterCustomizationPersistence.hpp"
+
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include "soh/ResourceManagerHelpers.h"
 #include "soh/ShipInit.hpp"
+
+#include <ship/Context.h>
 
 #include <libultraship/bridge/consolevariablebridge.h>
 
@@ -19,6 +23,11 @@ extern SaveContext gSaveContext;
 #include <cstdarg>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <system_error>
 #include <utility>
 
 namespace Ocarina4Time {
@@ -167,7 +176,75 @@ bool BuildCharacterLimbDisplayList(PlayState* play,
     return true;
 }
 
+
+std::filesystem::path GetCharacterCustomizationSavePath() {
+    Ship::Context* context = Ship::Context::GetRawInstance();
+    if (context == nullptr) {
+        return {};
+    }
+    return std::filesystem::path(context->GetAppDirectoryPath()) /
+           "Ocarina4Time" / "character_customization.o4t";
+}
+
+bool LoadCharacterModelCustomizationsFromDisk() {
+    const std::filesystem::path path = GetCharacterCustomizationSavePath();
+    if (path.empty()) {
+        return false;
+    }
+
+    std::error_code error;
+    if (!std::filesystem::exists(path, error) || error) {
+        return false;
+    }
+    const std::uintmax_t fileSize = std::filesystem::file_size(path, error);
+    if (error || fileSize == 0U ||
+        fileSize > party::kMaximumCharacterCustomizationFileBytes) {
+        return false;
+    }
+
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        return false;
+    }
+    std::string serialized(static_cast<std::size_t>(fileSize), '\0');
+    file.read(serialized.data(), static_cast<std::streamsize>(serialized.size()));
+    if (!file) {
+        return false;
+    }
+
+    party::CharacterCustomizationSaveData saveData{};
+    if (!party::DeserializeCharacterCustomizationSaveData(serialized, saveData)) {
+        return false;
+    }
+
+    party::CharacterPartCatalog loadedCatalog;
+    for (party::CharacterPartDefinition& definition : saveData.parts) {
+        if (!loadedCatalog.RegisterPart(std::move(definition))) {
+            return false;
+        }
+    }
+
+    std::array<party::CharacterAssembly, kPlayerAppearanceSlots> loadedAssemblies{};
+    for (std::size_t playerSlot = 0U; playerSlot < kPlayerAppearanceSlots; ++playerSlot) {
+        if (!party::BuildCharacterAssembly(saveData.appearances[playerSlot],
+                                           saveData.ages[playerSlot],
+                                           loadedCatalog,
+                                           loadedAssemblies[playerSlot])) {
+            return false;
+        }
+    }
+
+    sCharacterPartCatalog = std::move(loadedCatalog);
+    sAppearances = saveData.appearances;
+    sAges = saveData.ages;
+    sAssemblies = std::move(loadedAssemblies);
+    sAppearanceValid.fill(true);
+    return true;
+}
+
 void RegisterCharacterModelRenderer() {
+    static_cast<void>(LoadCharacterModelCustomizationsFromDisk());
+
     REGISTER_VB_SHOULD(VB_PLAYER_OVERRIDE_LIMB_DRAW, {
         if (CVarGetInteger(CVAR_PARTY_PARTS_ENABLED, 0) == 0) {
             return;
@@ -241,6 +318,70 @@ bool SetPlayerCharacterAppearance(std::uint8_t playerSlot,
     sAges[playerSlot] = age;
     sAssemblies[playerSlot] = std::move(candidate);
     sAppearanceValid[playerSlot] = true;
+    return true;
+}
+
+
+bool SaveCharacterModelCustomizations() {
+    const std::filesystem::path path = GetCharacterCustomizationSavePath();
+    if (path.empty()) {
+        return false;
+    }
+
+    party::CharacterCustomizationSaveData saveData{};
+    saveData.parts = sCharacterPartCatalog.GetAllParts();
+    for (std::size_t playerSlot = 0U; playerSlot < kPlayerAppearanceSlots; ++playerSlot) {
+        if (sAppearanceValid[playerSlot]) {
+            saveData.appearances[playerSlot] = sAppearances[playerSlot];
+            saveData.ages[playerSlot] = sAges[playerSlot];
+        } else {
+            saveData.appearances[playerSlot] = {};
+            saveData.ages[playerSlot] = party::CharacterAge::Child;
+        }
+    }
+
+    std::string serialized;
+    if (!party::SerializeCharacterCustomizationSaveData(saveData, serialized)) {
+        return false;
+    }
+
+    std::error_code error;
+    std::filesystem::create_directories(path.parent_path(), error);
+    if (error) {
+        return false;
+    }
+
+    std::filesystem::path temporaryPath = path;
+    temporaryPath += ".tmp";
+    {
+        std::ofstream file(temporaryPath, std::ios::binary | std::ios::trunc);
+        if (!file) {
+            return false;
+        }
+        file.write(serialized.data(), static_cast<std::streamsize>(serialized.size()));
+        file.close();
+        if (!file) {
+            std::filesystem::remove(temporaryPath, error);
+            return false;
+        }
+    }
+
+    std::filesystem::rename(temporaryPath, path, error);
+    if (error) {
+        // Windows rename does not replace an existing destination.
+        error.clear();
+        std::filesystem::remove(path, error);
+        if (error) {
+            std::filesystem::remove(temporaryPath, error);
+            return false;
+        }
+        error.clear();
+        std::filesystem::rename(temporaryPath, path, error);
+    }
+    if (error) {
+        std::filesystem::remove(temporaryPath, error);
+        return false;
+    }
     return true;
 }
 

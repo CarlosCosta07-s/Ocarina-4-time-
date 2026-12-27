@@ -15,6 +15,9 @@ bool SetPlayerCharacterAppearance(std::uint8_t playerSlot,
                                  const party::CharacterAppearance& appearance,
                                  party::CharacterAge age);
 
+// Writes the current catalog and valid player appearances to Shipwright user data.
+bool SaveCharacterModelCustomizations();
+
 void ClearCharacterModelCustomizations();
 
 } // namespace Ocarina4Time

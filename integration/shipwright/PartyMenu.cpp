@@ -221,7 +221,6 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
                 bool applied = SetPlayerCharacterAppearance(0U, updatedAppearance, applyAge);
                 if (applied) {
                     previewAppearance = updatedAppearance;
-                    statusMessage = "Registered in memory and applied to the main Link for this game session.";
                 } else {
                     // Preserve the new part even if another selected slot is
                     // incompatible with the currently active Link age.
@@ -230,15 +229,20 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
                     applied = SetPlayerCharacterAppearance(0U, singlePartAppearance, applyAge);
                     if (applied) {
                         previewAppearance = singlePartAppearance;
-                        statusMessage = "Registered and applied. Other preview slots were cleared because they conflicted with the current Link age.";
-                    } else {
-                        statusMessage = "Registered in memory, but the part cannot be applied to the current Link age.";
                     }
                 }
 
+                const bool persisted = SaveCharacterModelCustomizations();
                 if (applied) {
+                    statusMessage = persisted
+                        ? "Registered, applied to the main Link and saved to Shipwright user data."
+                        : "Applied to Link for this session, but the customization file could not be saved.";
                     CVarSetInteger(CVAR_PARTY_PARTS_ENABLED, 1);
                     SaveSettings();
+                } else {
+                    statusMessage = persisted
+                        ? "The part definition was saved, but it cannot be applied to Link at the current age."
+                        : "Registered for this session, but it could not be applied or saved.";
                 }
                 ++nextPartId;
                 draft = {};
