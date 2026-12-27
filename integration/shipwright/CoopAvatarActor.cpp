@@ -30,6 +30,7 @@ int sCoopAvatarActorId = -1;
 std::array<party::PlayerFrameInput, party::kMaxLocalPlayers> sInputs{};
 std::array<float, party::kMaxLocalPlayers> sCameraYaw{};
 std::array<bool, party::kMaxLocalPlayers> sInputReady{};
+party::PlayerContextRegistry* sPlayerContexts = nullptr;
 
 void CoopAvatarActor_Init(Actor* actor, PlayState* play);
 void CoopAvatarActor_Destroy(Actor* actor, PlayState* play);
@@ -120,6 +121,11 @@ void CoopAvatarActor_Destroy(Actor* actor, PlayState* play) {
     if (playerId < party::kMaxLocalPlayers) {
         sInputReady[playerId] = false;
         sInputs[playerId] = {};
+        // Actor_Delete frees this allocation immediately after the destroy callback.
+        // Clear the registry token here so no context keeps a dangling actor pointer.
+        if (sPlayerContexts != nullptr) {
+            sPlayerContexts->UnbindActor(playerId);
+        }
     }
 }
 
@@ -128,6 +134,15 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
     const std::uint8_t playerId = GetPlayerId(actor);
     if (playerId < kFirstSecondaryPlayer || playerId >= party::kMaxLocalPlayers) {
         Actor_Kill(actor);
+        return;
+    }
+    // Actor_MoveXZGravity reads the original Link through GET_PLAYER(gPlayState).
+    // Do not run a secondary actor update while the gameplay player is absent.
+    if (play == nullptr || GET_PLAYER(play) == nullptr) {
+        Actor_Kill(actor);
+        if (sPlayerContexts != nullptr) {
+            sPlayerContexts->UnbindActor(playerId);
+        }
         return;
     }
 
@@ -155,6 +170,9 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
 }
 
 void CoopAvatarActor_Draw(Actor* actor, PlayState* play) {
+    if (play == nullptr || GET_PLAYER(play) == nullptr) {
+        return;
+    }
     Player_Draw(actor, play);
 }
 
@@ -192,6 +210,7 @@ void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime) {
 
     Player* mainPlayer = GET_PLAYER(play);
     auto& contexts = runtime.GetContexts();
+    sPlayerContexts = &contexts;
 
     // Publish the real Link too, so group-camera logic has a live position for slot 0.
     if (mainPlayer != nullptr) {
@@ -209,6 +228,9 @@ void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime) {
         if (context == nullptr || mainPlayer == nullptr) {
             sInputReady[playerId] = false;
             sInputs[playerId] = {};
+            if (context != nullptr) {
+                contexts.UnbindActor(playerId);
+            }
             if (actor != nullptr && actor->update != nullptr) {
                 Actor_Kill(actor);
             }
@@ -217,6 +239,7 @@ void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime) {
 
         if (!RegisterAvatarActor()) {
             sInputReady[playerId] = false;
+            contexts.UnbindActor(playerId);
             continue;
         }
 
@@ -227,6 +250,7 @@ void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime) {
 
         if (actor == nullptr || actor->update == nullptr) {
             sInputReady[playerId] = false;
+            contexts.UnbindActor(playerId);
             continue;
         }
 
