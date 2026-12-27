@@ -43,6 +43,8 @@ class PartyRuntime {
 
     void SetDisplayMode(DisplayMode mode);
     DisplayMode GetDisplayMode() const;
+    void SetOnlineControlsReserved(bool reserved);
+    bool AreOnlineControlsReserved() const;
     const CameraRig& GetSharedCameraRig() const;
     CameraPose GetSharedCameraPose() const;
 
@@ -56,6 +58,7 @@ class PartyRuntime {
     OnlineSession mOnlineSession{};
     PlayerContextRegistry mContexts{};
     DisplayMode mDisplayMode = DisplayMode::SplitScreen;
+    bool mOnlineControlsReserved = false;
     CameraRig mSharedCamera{};
     float mSharedCameraDistance = 260.0F;
     Viewport mLastValidFullViewport{};
