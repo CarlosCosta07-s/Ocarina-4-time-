@@ -43,6 +43,7 @@ namespace {
 party::PartyRuntime sPartyRuntime{};
 OnlineRelayClient sOnlineRelay{};
 std::array<std::uint32_t, party::kMaxLocalPlayers> sRemotePeerIds{};
+std::array<std::string, party::kMaxLocalPlayers> sRemotePlayerNames{};
 bool sWasEnabled = false;
 bool sOnlineStarted = false;
 std::atomic<bool> sOnlineCapacityRejected{false};
@@ -69,6 +70,43 @@ bool IsValidOnlineRoomCode(const std::string& roomCode) {
                       (character >= 'A' && character <= 'Z') ||
                       (character >= '0' && character <= '9') || character == '-' || character == '_';
            });
+}
+
+std::string ReadOnlinePlayerName(const nlohmann::json& peer, std::uint8_t playerId) {
+    std::string name;
+    const auto nameValue = peer.find("name");
+    if (nameValue != peer.end() && nameValue->is_string()) {
+        name = nameValue->get<std::string>();
+    }
+
+    for (char& character : name) {
+        const auto byte = static_cast<unsigned char>(character);
+        if (byte < 0x20U || byte == 0x7FU) {
+            character = ' ';
+        }
+    }
+
+    if (name.find_first_not_of(' ') == std::string::npos) {
+        name = "Player " + std::to_string(static_cast<unsigned>(playerId) + 1U);
+    }
+
+    // Keep labels compact and avoid truncating a multi-byte UTF-8 character.
+    constexpr std::size_t kMaximumDisplayedNameBytes = 48U;
+    if (name.size() > kMaximumDisplayedNameBytes) {
+        std::size_t length = kMaximumDisplayedNameBytes;
+        while (length > 0U &&
+               (static_cast<unsigned char>(name[length]) & 0xC0U) == 0x80U) {
+            --length;
+        }
+        name.resize(length);
+    }
+    return name;
+}
+
+void ClearRemotePlayerNames() {
+    for (std::string& name : sRemotePlayerNames) {
+        name.clear();
+    }
 }
 
 bool ReadJsonFloat(const nlohmann::json& object, const char* key, float& output) {
@@ -199,6 +237,7 @@ void ResetOnlineState() {
     sOnlinePlayerName.clear();
     sOnlinePort = 0U;
     sRemotePeerIds.fill(0U);
+    ClearRemotePlayerNames();
     sLocalSnapshotSequence = 0U;
     sOnlineFrameCounter = 0U;
     sPartyRuntime.GetOnlineSession().Reset();
@@ -266,6 +305,7 @@ void UpdateOnlineRelay() {
         if (sPartyRuntime.GetOnlineSession().IsInRoom()) {
             sPartyRuntime.GetOnlineSession().Reset();
             sRemotePeerIds.fill(0U);
+            ClearRemotePlayerNames();
         }
         return;
     }
@@ -317,6 +357,7 @@ void UpdateOnlineRelay() {
                 }
                 online.Reset();
                 sRemotePeerIds.fill(0U);
+                ClearRemotePlayerNames();
                 sOnlineCapacityRejected = true;
                 sOnlineParticipantCount = 0U;
                 continue;
@@ -342,6 +383,7 @@ void UpdateOnlineRelay() {
                     std::find(peers.begin(), peers.end(), currentPeerId) == peers.end()) {
                     online.RemoveRemotePlayer(playerId, currentPeerId);
                     sRemotePeerIds[playerId] = 0U;
+                    sRemotePlayerNames[playerId].clear();
                 }
             }
 
@@ -360,6 +402,29 @@ void UpdateOnlineRelay() {
                         sRemotePeerIds[playerId] = peerId;
                     }
                     break;
+                }
+            }
+
+            // The Anchor roster carries each participant's display name. Match
+            // names by peer ID so stable player slots do not inherit another
+            // participant's label when someone joins or leaves the room.
+            for (std::uint8_t playerId = 1U; playerId < party::kMaxLocalPlayers; ++playerId) {
+                const std::uint32_t peerId = sRemotePeerIds[playerId];
+                if (peerId == 0U) {
+                    sRemotePlayerNames[playerId].clear();
+                    continue;
+                }
+
+                const auto peer = std::find_if(packet["state"].begin(), packet["state"].end(),
+                    [peerId](const nlohmann::json& candidate) {
+                        return candidate.is_object() &&
+                               candidate.value("clientId", std::uint64_t{0}) == peerId;
+                    });
+                if (peer != packet["state"].end()) {
+                    sRemotePlayerNames[playerId] = ReadOnlinePlayerName(*peer, playerId);
+                } else if (sRemotePlayerNames[playerId].empty()) {
+                    sRemotePlayerNames[playerId] =
+                        "Player " + std::to_string(static_cast<unsigned>(playerId) + 1U);
                 }
             }
         } else if (type == "O4T_PLAYER_STATE" && gPlayState != nullptr) {
@@ -649,6 +714,20 @@ std::uint8_t GetOnlineParticipantCount() {
 
 std::string GetOnlineStatusMessage() {
     return sOnlineStatusMessage;
+}
+
+std::uint32_t GetOnlinePlayerPeerId(std::uint8_t playerId) {
+    if (playerId == 0U) {
+        return sOnlineRelay.GetLocalPeerId();
+    }
+    return playerId < party::kMaxLocalPlayers ? sRemotePeerIds[playerId] : 0U;
+}
+
+std::string GetOnlinePlayerName(std::uint8_t playerId) {
+    if (playerId == 0U) {
+        return sOnlinePlayerName.empty() ? "Player 1" : sOnlinePlayerName;
+    }
+    return playerId < party::kMaxLocalPlayers ? sRemotePlayerNames[playerId] : std::string{};
 }
 
 } // namespace Ocarina4Time
