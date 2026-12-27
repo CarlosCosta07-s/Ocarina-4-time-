@@ -48,6 +48,6 @@ O mod local precisa estar ativado e todos os participantes precisam usar builds 
 
 ## Validação disponível
 
-O teste isolado de \`OnlineSession\` cobre códigos de sala, identidade dos peers, slots, snapshots inválidos, sequência, expiração e remoção. O teste de \`PartyRuntime\` também cobre a mesclagem de um snapshot remoto no contexto do jogador e a reserva das portas locais secundárias.
+O teste isolado de \`OnlineSession\` cobre códigos de sala, identidade dos peers, slots, seleção determinística dos quatro participantes, rejeição de clientes excedentes, snapshots inválidos, sequência, expiração e remoção. O teste de \`PartyRuntime\` também cobre a mesclagem de um snapshot remoto no contexto do jogador e a reserva das portas locais secundárias.
 
 Ainda não há um resultado de build do target \`soh\`, nem teste de rede entre dois clientes neste repositório. Esses dois critérios são obrigatórios antes de anunciar o multiplayer online como funcional.
