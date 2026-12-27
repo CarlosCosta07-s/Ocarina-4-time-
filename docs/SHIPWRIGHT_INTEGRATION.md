@@ -1,5 +1,10 @@
 # Integração com Shipwright
 
+
+## Painel de configuração
+
+`integration/shipwright/PartyMenu.cpp` registra `Network → Ocarina 4 Time` usando `RegisterMenuInitFunc`. O painel permite ligar/desligar o runtime, escolher tela dividida ou tela única, configurar host/porta/nome/código de sala e consultar o estado da conexão Anchor. Ativar online também ativa o runtime principal; desativá-lo desliga a solicitação online. A interface salva as CVars e usa os mesmos campos experimentais documentados em `ONLINE_MULTIPLAYER.md`.
+
 ## Estado da integração 0.12.0
 
 O núcleo C++17 já contém lobby, associação de controles, contextos de jogador, poses de câmera e seleção entre tela única ou tela dividida. A integração experimental com o engine agora está em `integration/shipwright` e possui três partes:
