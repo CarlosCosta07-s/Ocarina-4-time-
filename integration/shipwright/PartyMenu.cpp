@@ -83,7 +83,6 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
     static int slotIndex = 0;
     static int attachmentIndex = 0;
     static int ageMaskIndex = 2;
-    static int applyAgeIndex = 1;
     static std::uint16_t nextPartId = 1000U;
     static bool hasDraft = false;
     static party::CharacterPartDefinition draft{};
@@ -124,7 +123,10 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
     ImGui::Combo("Link attachment##O4TPartAttachment", &attachmentIndex, kAttachments,
                   static_cast<int>(party::CharacterAttachmentPoint::Count));
     ImGui::Combo("Supported Link age##O4TPartAge", &ageMaskIndex, kAgeMasks, 3);
-    ImGui::Combo("Apply appearance as##O4TApplyAge", &applyAgeIndex, kApplyAges, 2);
+    const party::CharacterAge applyAge =
+        gSaveContext.linkAge == LINK_AGE_ADULT ? party::CharacterAge::Adult : party::CharacterAge::Child;
+    ImGui::Text("The part will be applied to current Link age: %s",
+                applyAge == party::CharacterAge::Adult ? "Adult" : "Child");
 
     ImGui::Spacing();
     ImGui::Text("Donor bounds: %s", selectedLimb.vertexBoundsComplete ? "complete" : "partial/unavailable");
@@ -164,9 +166,6 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
                                             : static_cast<std::uint8_t>(
                                                   party::kCharacterSupportsChild |
                                                   party::kCharacterSupportsAdult));
-    const party::CharacterAge applyAge = applyAgeIndex == 0
-                                             ? party::CharacterAge::Child
-                                             : party::CharacterAge::Adult;
     const bool applyAgeSupported =
         (ageMask & (applyAge == party::CharacterAge::Child
                         ? party::kCharacterSupportsChild
@@ -218,16 +217,29 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
             const std::uint16_t registeredId = draft.id;
             const party::CharacterPartSlot registeredSlot = draft.slot;
             if (RegisterCharacterPartDefinition(draft)) {
-                previewAppearance.partIds[static_cast<std::size_t>(registeredSlot)] = registeredId;
+                party::CharacterAppearance updatedAppearance = previewAppearance;
+                updatedAppearance.partIds[static_cast<std::size_t>(registeredSlot)] = registeredId;
+                if (SetPlayerCharacterAppearance(0U, updatedAppearance, applyAge)) {
+                    previewAppearance = updatedAppearance;
+                    statusMessage = "Registered in memory and applied to the main Link for this game session.";
+                } else {
+                    // Keep the new registration usable even if another selected
+                    // slot is incompatible with the current age.
+                    party::CharacterAppearance singlePartAppearance{};
+                    singlePartAppearance.partIds[static_cast<std::size_t>(registeredSlot)] = registeredId;
+                    if (SetPlayerCharacterAppearance(0U, singlePartAppearance, applyAge)) {
+                        previewAppearance = singlePartAppearance;
+                        statusMessage = "Registered and applied. Other preview slots were cleared because they conflicted with the current Link age.";
+                    } else {
+                        statusMessage = "Registered in memory, but the part cannot be applied to the current Link age.";
+                    }
+                }
+                ++nextPartId;
+                draft = {};
+                hasDraft = false;
                 if (SetPlayerCharacterAppearance(0U, previewAppearance, applyAge)) {
                     CVarSetInteger(CVAR_PARTY_PARTS_ENABLED, 1);
                     SaveSettings();
-                    statusMessage = "Registered in memory and applied to the main Link for this game session.";
-                    ++nextPartId;
-                    draft = {};
-                    hasDraft = false;
-                } else {
-                    statusMessage = "Part registered, but the current preview combination is invalid for this age.";
                 }
             } else {
                 statusMessage = "Registration failed. The part ID may already exist or one fragment is invalid.";
