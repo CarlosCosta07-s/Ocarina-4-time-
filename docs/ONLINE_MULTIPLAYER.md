@@ -23,7 +23,11 @@ As CVars registradas pelo bridge são:
 | \`gEnhancements.Ocarina4TimeOnlinePort\` | \`43383\` |
 | \`gEnhancements.Ocarina4TimeOnlinePlayerName\` | \`Player\` |
 
-O mod local precisa estar ativado e todos os participantes precisam usar builds compatíveis. O painel `Network → Ocarina 4 Time` já expõe as configurações de conexão, campo de código, nome, host/porta e estado básico (offline, conectando, aguardando, pronto ou sala cheia). Quando a sessão está pronta, também mostra os participantes admitidos no roster, seus slots, nomes anunciados ao Anchor e IDs de peer. Convites, chat e mensagens de erro detalhadas ainda não estão implementados.
+O mod local precisa estar ativado e todos os participantes precisam usar builds compatíveis. O painel `Network → Ocarina 4 Time` já expõe as configurações de conexão, customização visual por slot, campo de código, nome, host/porta e estado básico (offline, conectando, aguardando, pronto ou sala cheia). Quando a sessão está pronta, também mostra os participantes admitidos no roster, seus slots, nomes anunciados ao Anchor e IDs de peer. Convites, chat e mensagens de erro detalhadas ainda não estão implementados.
+
+## Aparência dos participantes
+
+O seletor de túnica visual do painel é independente para cada slot local. O snapshot `O4T_PLAYER_STATE` envia o estilo escolhido pelo jogador que controla o Link; os clientes remotos aplicam esse valor ao modelo recebido, sem alterar o equipamento salvo ou as regras de gameplay do remetente. O modo `Use equipped tunic` envia a túnica real que o jogo está usando. O formato JSON não mudou nesta etapa, portanto a versão do protocolo continua `o4t-proto-4`.
 
 ## Mensagens implementadas
 
@@ -39,7 +43,7 @@ O mod local precisa estar ativado e todos os participantes precisam usar builds 
 ## Limites atuais — não declarar como recursos concluídos
 
 - O fluxo de conexão, handshake, lista de participantes e envio/recepção de snapshots está codificado. O envio usa `O4T_PLAYER_STATE` em broadcast de sala. O relay Anchor encaminha qualquer tipo que não tenha `targetClientId` ou `targetTeamId` para todos os outros clientes da sala; essa rota genérica evita repetir o payload completo da pose para cada destinatário. O cliente tenta novamente com intervalo de 1 segundo, faz envio completo de mensagens TCP e limita filas/buffer. A fila de saída serializa a checagem de conexão com a limpeza da fila para impedir que snapshots de uma sessão antiga atravessem uma reconexão. A abertura TCP e a resolução DNS ainda podem ser operações bloqueantes no worker; ainda é necessário teste ponta a ponta com duas ou mais instâncias Shipwright.
-- O avatar remoto já recebe pose esquelética e dados básicos de equipamento/modelo. Efeitos de itens, mira, ações contextuais, animações de efeitos e sincronização de movimento especial ainda não estão completos.
+- O avatar remoto já recebe pose esquelética e dados básicos de equipamento/modelo. O campo `currentTunic` também carrega a escolha visual do Link quando a customização está ativa. Efeitos de itens, mira, ações contextuais, animações de efeitos e sincronização de movimento especial ainda não estão completos.
 - Agarrar/carregar/arremessar entre jogadores remotos ainda não é sincronizado. O coop local agora permite que Link também seja carregado por um secundário, mas a regra não se aplica aos peers online: o núcleo continua evitando selecionar um jogador remoto como alvo para não criar estados divergentes.
 - Não há PvP online, combate sincronizado, dano, sincronização de inventário, flags da campanha, diálogos, cutscenes, salvamento ou autoridade de transição de cenas.
 - A aceitação de snapshots atualmente exige que cena e sala coincidam. Transições coordenadas entre áreas ainda não foram implementadas.
