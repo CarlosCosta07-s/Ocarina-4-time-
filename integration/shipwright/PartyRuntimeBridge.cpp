@@ -239,8 +239,12 @@ void UpdateOnlineRelay() {
             const std::string type = packet.value("type", std::string{});
         if (type == "ALL_CLIENT_STATE" && packet.contains("state") && packet["state"].is_array()) {
             std::vector<std::uint32_t> peers;
+            const std::string expectedClientVersion =
+                std::string(gGitCommitHash) + "-" + kOnlineProtocolVersion;
             for (const nlohmann::json& peer : packet["state"]) {
-                if (!peer.is_object() || !peer.value("online", false)) {
+                if (!peer.is_object() || !peer.value("online", false) ||
+                    peer.value("clientVersion", std::string{}) != expectedClientVersion ||
+                    peer.value("teamId", std::string{}) != "o4t") {
                     continue;
                 }
                 const std::uint64_t peerId = peer.value("clientId", std::uint64_t{0});
