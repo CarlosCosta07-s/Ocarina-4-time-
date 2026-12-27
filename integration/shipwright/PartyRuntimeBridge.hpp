@@ -13,5 +13,6 @@ bool IsOnlineConnected();
 bool IsOnlineReady();
 bool IsOnlineCapacityRejected();
 std::uint32_t GetOnlinePeerId();
+std::uint8_t GetOnlineParticipantCount();
 
 } // namespace Ocarina4Time
