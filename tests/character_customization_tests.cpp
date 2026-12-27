@@ -22,6 +22,8 @@ party::CharacterPartDefinition MakeHeadPart(std::uint16_t id = 101U) {
     mesh.sourceBounds.maximum = {20.0F, 30.0F, 18.0F};
     mesh.targetBounds.minimum = {-15.0F, -22.0F, -14.0F};
     mesh.targetBounds.maximum = {15.0F, 22.0F, 14.0F};
+    mesh.sourceDisplayListPath = "objects/object_goron/gGoronHeadDL";
+    mesh.secondaryDisplayListPath = "objects/object_goron/gGoronHeadLOD_DL";
     mesh.sourceAnchor = {0.0F, 0.0F, 0.0F};
     mesh.targetAnchor = {0.0F, 0.0F, 0.0F};
     mesh.rotationOffsetRadians = {0.0F, 0.0F, 0.0F};
@@ -56,6 +58,8 @@ int main() {
     assert(assembly.meshes[0].sourceLimbIndex == 3U);
     assert(assembly.meshes[0].targetAttachment == CharacterAttachmentPoint::Head);
     assert(assembly.meshes[0].sourceSkeletonPath == MakeHeadPart().sourceSkeletonPath);
+    assert(assembly.meshes[0].sourceDisplayListPath == "objects/object_goron/gGoronHeadDL");
+    assert(assembly.meshes[0].secondaryDisplayListPath == "objects/object_goron/gGoronHeadLOD_DL");
     assert(std::fabs(assembly.meshes[0].fit.scale.x - (44.0F / 60.0F)) < 0.0001F);
     assert(std::fabs(assembly.meshes[0].fit.translation.x) < 0.0001F);
     assert(std::fabs(assembly.meshes[0].fit.translation.y) < 0.0001F);
@@ -86,6 +90,10 @@ int main() {
         sourceFragment.sourceBounds, sourceFragment.targetBounds,
         sourceFragment.sourceAnchor, sourceFragment.targetAnchor,
         sourceFragment.rotationOffsetRadians, generatedFragment));
+
+    CharacterPartDefinition missingMeshPath = MakeHeadPart(104U);
+    missingMeshPath.meshes[0].sourceDisplayListPath.clear();
+    assert(!catalog.RegisterPart(missingMeshPath));
 
     CharacterPartMeshFragment rotatedFragment = MakeHeadPart().meshes[0];
     rotatedFragment.sourceAnchor = {10.0F, 4.0F, 0.0F};
