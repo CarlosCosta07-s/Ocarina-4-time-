@@ -78,6 +78,60 @@ bool TossCarried(std::vector<PlayerState>& players, std::uint8_t carrierId,
     return true;
 }
 
+void SanitizeInteractions(std::vector<PlayerState>& players) {
+    for (PlayerState& player : players) {
+        if (!player.carriedBy.has_value()) {
+            continue;
+        }
+
+        PlayerState* carrier = FindPlayer(players, *player.carriedBy);
+        if (carrier == nullptr || carrier->carrying != player.id ||
+            carrier->motion != PlayerMotion::Free || player.motion != PlayerMotion::Carried) {
+            player.carriedBy.reset();
+            if (player.motion == PlayerMotion::Carried) {
+                player.motion = PlayerMotion::Free;
+            }
+        }
+    }
+
+    for (PlayerState& player : players) {
+        if (!player.carrying.has_value()) {
+            continue;
+        }
+
+        PlayerState* target = FindPlayer(players, *player.carrying);
+        if (target == nullptr || target->carriedBy != player.id ||
+            target->motion != PlayerMotion::Carried || player.motion != PlayerMotion::Free) {
+            player.carrying.reset();
+        }
+    }
+}
+
+void UpdateCarriedPlayers(std::vector<PlayerState>& players, float carryOffsetY) {
+    SanitizeInteractions(players);
+    const float safeOffset = std::isfinite(carryOffsetY) ? carryOffsetY : 0.0F;
+
+    for (PlayerState& player : players) {
+        if (player.motion != PlayerMotion::Carried || !player.carriedBy.has_value()) {
+            continue;
+        }
+
+        const PlayerState* carrier = FindPlayer(players, *player.carriedBy);
+        if (carrier == nullptr) {
+            continue;
+        }
+
+        player.position = {
+            carrier->position.x,
+            carrier->position.y + safeOffset,
+            carrier->position.z,
+        };
+        player.velocity = {};
+        player.facingX = carrier->facingX;
+        player.facingZ = carrier->facingZ;
+    }
+}
+
 void UpdateInteractions(std::vector<PlayerState>& players, float deltaSeconds,
                         const InteractionRules& rules) {
     const float dt = std::clamp(deltaSeconds, 0.0F, 0.05F);
