@@ -562,9 +562,9 @@ void TickPartyRuntime() {
     sPartyRuntime.SetDisplayMode(singleScreen ? party::DisplayMode::SingleScreen
                                                : party::DisplayMode::SplitScreen);
 
-    const bool onlineRequested =
-        CVarGetInteger(CVAR_PARTY_ONLINE_ENABLED, 0) != 0 &&
-        IsValidOnlineRoomCode(CVarGetString(CVAR_PARTY_ONLINE_ROOM_CODE, ""));
+    // Reserve secondary local controller ports as soon as online mode is
+    // toggled on, even while the room code or server settings are incomplete.
+    const bool onlineRequested = CVarGetInteger(CVAR_PARTY_ONLINE_ENABLED, 0) != 0;
     sPartyRuntime.SetOnlineControlsReserved(onlineRequested);
     UpdateOnlineRelay();
 
