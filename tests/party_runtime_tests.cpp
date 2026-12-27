@@ -230,6 +230,10 @@ int main() {
     remoteSnapshot.roomId = 2;
     remoteSnapshot.player.position = {25.0F, 10.0F, 40.0F};
     remoteSnapshot.player.facingZ = 1.0F;
+    remoteSnapshot.hasVisualState = true;
+    remoteSnapshot.visual.linkAge = 1U;
+    remoteSnapshot.visual.jointTable[0] = {10, 20, 30};
+    remoteSnapshot.visual.modelGroup = 3U;
     assert(runtime.GetOnlineSession().ApplyRemoteSnapshot(remoteSnapshot, 1000U) ==
            OnlineSessionResult::Success);
 
@@ -246,6 +250,9 @@ int main() {
     assert(remoteContext->player.position.x == 25.0F);
     assert(remoteContext->player.position.y == 10.0F);
     assert(remoteContext->controllerPort == 0xFFU);
+    assert(remoteContext->hasRemoteVisual);
+    assert(remoteContext->remoteVisual.jointTable[0].z == 30);
+    assert(remoteContext->remoteVisual.modelGroup == 3U);
 
     runtime.Reset();
     assert(!runtime.GetOnlineSession().IsInRoom());
