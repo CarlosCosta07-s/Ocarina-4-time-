@@ -18,6 +18,14 @@ No callback do ator, a velocidade aproxima-se do alvo com aceleração limitada 
 
 O `play->playerInit` do Shipwright inicializa o esqueleto com a animação-base de espera escolhida para o `modelAnimType` do avatar. O callback avança essa animação por `LinkAnimation_Update`, a mesma rotina usada pelo jogador original. Ainda não há transições de idle para caminhada/corrida, salto ou ações contextuais; o avatar mantém a animação-base enquanto se move.
 
+## Agarrar, carregar e arremessar
+
+O `PartyRuntime` agora consome `grabPressed` e `tossPressed` de cada porta. Ao agarrar, escolhe o jogador secundário elegível mais próximo dentro do alcance configurado. O estado é guardado nos contextos: o portador mantém `carrying`, enquanto o passageiro usa `PlayerMotion::Carried` e `carriedBy`. A posição de transporte acompanha o portador com deslocamento vertical e frontal.
+
+O arremesso gera um impulso horizontal na direção para a qual o portador está virado e um impulso vertical. O adaptador converte esses valores para a escala por frame usada pelo ator do Shipwright; depois disso, `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo` resolvem o movimento e a colisão. Ao detectar o chão, o estado volta a `Free`. O núcleo não usa seu simulador simplificado de piso para substituir colisões do cenário.
+
+Quando o portador ou o passageiro sai da sessão, `SanitizeInteractions` remove os vínculos pendentes e libera o jogador restante. O Link original (jogador 0) pode carregar avatares secundários, mas não é um alvo carregável nesta primeira integração; jogadores secundários podem carregar outros jogadores secundários. Não há dano, perda de vida ou combate nesta mecânica.
+
 ## Hook do runtime
 
 `PartyRuntimeBridge.cpp` instala um callback `GameInteractor::OnGameFrameUpdate` via `RegisterShipInitFunc`. A ativação é controlada pela CVar `gEnhancements.Ocarina4TimeEnabled` (padrão `0`, desligado). `gEnhancements.Ocarina4TimeDisplayMode` escolhe `0 = SplitScreen` e `1 = SingleScreen`. A interface visual para alterar essas opções ainda não foi implementada.
@@ -40,9 +48,9 @@ A chamada automática está implementada no `PartyRuntimeBridge.cpp`; ela só se
 
 ## Limitações atuais
 
-- O ator é um avatar local auxiliar, não um segundo jogador com gameplay completo.
+- O ator é um avatar local auxiliar, não um segundo jogador com gameplay completo. A movimentação de carregar/arremessar está conectada experimentalmente aos estados do núcleo, mas ainda não foi validada em jogo.
 - Não tem inventário, equipamentos próprios, uso de itens, mira, combate, lock-on, diálogo ou ações globais.
-- Não foi adicionada colisão entre jogadores nem interação física PvP no engine.
+- Não foi adicionada colisão física entre jogadores; carregar/arremessar é uma ação de estado com posicionamento do avatar e não aplica dano.
 - O código de integração usa as interfaces verificadas de ActorDB, Actor_Spawn, Player model init, Player_Draw e Actor_MoveXZGravity, mas a compilação com os headers e bibliotecas completos do Shipwright ainda precisa ser feita.
 - Viewports, câmeras reais e composição do renderer ainda não estão ligados à cena.
 - O código experimental não altera diretamente o executável Shipwright e não constitui um mod carregável.
