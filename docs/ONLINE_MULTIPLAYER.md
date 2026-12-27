@@ -29,7 +29,7 @@ O mod local precisa estar ativado e todos os participantes precisam usar builds 
 
 - \`HANDSHAKE\`: entrada no relay Anchor com sala isolada e metadados do cliente.
 - \`ALL_CLIENT_STATE\`: identificação da lista de participantes e atribuição dos slots remotos 1–3.
-- \`PLAYER_UPDATE\`: snapshot periódico do Link local, usando o tipo nativo do Anchor e \`targetClientId\` individual para cada peer. Campos extras \`o4t*\` transportam sequência, sala, velocidade, direção e estado de movimento do mod.
+- \`O4T_PLAYER_STATE\`: snapshot periódico próprio do mod. O relay Anchor encaminha tipos desconhecidos por broadcast para todos os outros clientes da sala, portanto um snapshot com 24 juntas é transmitido uma única vez por frame em vez de ser duplicado para cada peer.
 - Cada snapshot inclui sequência (`o4tSequence`), cena (`sceneNum`), sala (`o4tRoomId`), entrada, posição/rotação (`posRot`), velocidade/direção (`o4tVelocity`/`o4tFacing`), idade do Link, 24 rotações do esqueleto, deslocamento anterior, rotação do braço superior e dados de equipamento/modelo. O relay preserva o JSON e o retransmite aos outros clientes da mesma sala.
 - O bridge publica snapshots a cada dois frames de jogo (aproximadamente 30 Hz em uma execução estável a 60 Hz).
 - O bridge rejeita snapshots com campos ausentes, tipos incorretos ou estados de movimento ainda não suportados; o núcleo também descarta sequências repetidas/antigas, rejeita valores numéricos fora dos limites e expira um participante após 5 segundos sem atualização.
