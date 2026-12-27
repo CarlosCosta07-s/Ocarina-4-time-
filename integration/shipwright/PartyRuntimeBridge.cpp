@@ -48,6 +48,7 @@ std::string sOnlinePlayerName{};
 std::uint16_t sOnlinePort = 0U;
 std::uint32_t sLocalSnapshotSequence = 0U;
 std::uint32_t sOnlineFrameCounter = 0U;
+constexpr const char* kOnlineProtocolVersion = "o4t-proto-2";
 
 std::uint64_t MonotonicMilliseconds() {
     return static_cast<std::uint64_t>(
@@ -207,7 +208,7 @@ void UpdateOnlineRelay() {
         ResetOnlineState();
         sOnlineStarted = sOnlineRelay.Connect(
             host, port, roomCode, playerName,
-            std::string(gGitCommitHash));
+            std::string(gGitCommitHash) + "-" + kOnlineProtocolVersion);
         sOnlineRoomCode = roomCode;
         sOnlineHost = host;
         sOnlinePort = port;
