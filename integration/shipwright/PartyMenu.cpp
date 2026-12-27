@@ -225,6 +225,8 @@ void DrawCharacterModelExplorer() {
         ImGui::Text("Object folder: %s", mesh.objectFolder.c_str());
         ImGui::Text("Display-list commands: %zu", mesh.instructionCount);
         ImGui::Text("Custom asset: %s", mesh.isCustomAsset ? "yes" : "no");
+        ImGui::Text("Referenced by skeleton: %s",
+                    mesh.referencedBySkeleton ? "yes (rig member)" : "no (loose resource)");
         ImGui::TextWrapped("Resource: %s", mesh.resourcePath.c_str());
         ImGui::TextWrapped(
             "A display list may belong to a skeleton, scenery object or visual effect; finding it does not prove it is "
