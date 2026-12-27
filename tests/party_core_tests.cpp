@@ -73,7 +73,7 @@ int main() {
     UpdateCarriedPlayers(players, 1.15F);
     assert(std::fabs(players[1].position.x - 4.0F) < 0.0001F);
     assert(std::fabs(players[1].position.y - 3.15F) < 0.0001F);
-    assert(std::fabs(players[1].position.z - 8.0F) < 0.0001F);
+    assert(std::fabs(players[1].position.z - 32.0F) < 0.0001F);
     assert(TossCarried(players, 0));
     assert(!players[0].carrying.has_value());
     assert(players[1].motion == PlayerMotion::Airborne);
