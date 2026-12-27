@@ -30,11 +30,7 @@ namespace {
 #define CVAR_PARTY_ONLINE_HOST CVAR_ENHANCEMENT("Ocarina4TimeOnlineHost")
 #define CVAR_PARTY_ONLINE_PORT CVAR_ENHANCEMENT("Ocarina4TimeOnlinePort")
 #define CVAR_PARTY_ONLINE_PLAYER_NAME CVAR_ENHANCEMENT("Ocarina4TimeOnlinePlayerName")
-#define CVAR_PARTY_CUSTOMIZATION_ENABLED CVAR_ENHANCEMENT("Ocarina4TimeCustomizationEnabled")
-#define CVAR_PARTY_PLAYER1_TUNIC CVAR_ENHANCEMENT("Ocarina4TimePlayer1Tunic")
-#define CVAR_PARTY_PLAYER2_TUNIC CVAR_ENHANCEMENT("Ocarina4TimePlayer2Tunic")
-#define CVAR_PARTY_PLAYER3_TUNIC CVAR_ENHANCEMENT("Ocarina4TimePlayer3Tunic")
-#define CVAR_PARTY_PLAYER4_TUNIC CVAR_ENHANCEMENT("Ocarina4TimePlayer4Tunic")
+#define CVAR_PARTY_DEVELOPER_TOOLS CVAR_ENHANCEMENT("Ocarina4TimeDeveloperTools")
 
 void SaveSettings() {
     Ship::Context* context = Ship::Context::GetRawInstance();
@@ -52,54 +48,6 @@ bool IsValidRoomCode(const std::string& roomCode) {
                       (character >= 'A' && character <= 'Z') ||
                       (character >= '0' && character <= '9') || character == '-' || character == '_';
            });
-}
-
-void DrawCharacterCustomization() {
-    using namespace UIWidgets;
-
-    ImGui::Spacing();
-    ImGui::SeparatorText("Character customization");
-    CVarCheckbox("Enable appearance customization##O4TCustomization",
-                 CVAR_PARTY_CUSTOMIZATION_ENABLED,
-                 CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
-                     .Tooltip("Changes the tunic appearance while the world is rendered; gameplay equipment remains unchanged."));
-
-    static const char* tunicOptions[] = {
-        "Use equipped tunic",
-        "Kokiri Green",
-        "Goron Red",
-        "Zora Blue",
-    };
-    static const char* playerLabels[] = {
-        "Player 1 (Link)",
-        "Player 2",
-        "Player 3",
-        "Player 4",
-    };
-    const char* tunicCVars[] = {
-        CVAR_PARTY_PLAYER1_TUNIC,
-        CVAR_PARTY_PLAYER2_TUNIC,
-        CVAR_PARTY_PLAYER3_TUNIC,
-        CVAR_PARTY_PLAYER4_TUNIC,
-    };
-
-    for (std::size_t playerIndex = 0U; playerIndex < 4U; ++playerIndex) {
-        int selectedOption = std::clamp(
-            CVarGetInteger(tunicCVars[playerIndex], -1) + 1, 0, 3);
-        const std::string label =
-            std::string(playerLabels[playerIndex]) + " tunic##O4TTunic" +
-            std::to_string(playerIndex + 1U);
-        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x);
-        if (ImGui::Combo(label.c_str(), &selectedOption, tunicOptions, 4)) {
-            CVarSetInteger(tunicCVars[playerIndex], selectedOption - 1);
-            SaveSettings();
-        }
-    }
-
-    ImGui::TextWrapped(
-        "Each player slot has an independent appearance choice. The override is applied only during world rendering, "
-        "so it does not change the real equipment, saved inventory, tunic protection or gameplay rules. "
-        "Slots 2 to 4 take effect when those local players are active; online participants send their own appearance.");
 }
 
 void DrawCharacterModelExplorer() {
@@ -257,8 +205,10 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
     }
     ImGui::TextWrapped("Split screen gives each player an independent view. Single shared screen uses one shared view; final camera and viewport presentation still needs in-game validation.");
 
-    DrawCharacterCustomization();
-    DrawCharacterModelExplorer();
+    ImGui::TextWrapped("Character appearance is edited from the in-game pause screen. Pause the game and press L to open the Ocarina 4 Time appearance panel.");
+    if (CVarGetInteger(CVAR_PARTY_DEVELOPER_TOOLS, 0) != 0) {
+        DrawCharacterModelExplorer();
+    }
 
     ImGui::Spacing();
     ImGui::SeparatorText("Online Multiplayer (Experimental)");
