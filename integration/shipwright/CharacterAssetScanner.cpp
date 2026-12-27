@@ -308,29 +308,32 @@ void ScanCharacterAssetLibrary() {
     for (int index = 0; index < fileCount; ++index) {
         const std::string path = NormalizeResourcePath(files[index]);
         if (IsLikelySkeletonPath(path)) {
-            CharacterAssetSkeleton skeleton{};
-            if (!TryReadSkeleton(path, skeleton)) {
-                ++scan.rejectedSkeletonCount;
-            } else if (scan.skeletons.size() < kMaximumSkeletonCandidates) {
-                scan.skeletons.push_back(std::move(skeleton));
-            } else {
+            if (scan.skeletons.size() >= kMaximumSkeletonCandidates) {
                 scan.truncated = true;
+            } else {
+                CharacterAssetSkeleton skeleton{};
+                if (!TryReadSkeleton(path, skeleton)) {
+                    ++scan.rejectedSkeletonCount;
+                } else {
+                    scan.skeletons.push_back(std::move(skeleton));
+                }
             }
         }
 
         if (IsLikelyStaticDisplayListPath(path)) {
-            CharacterAssetStaticMesh staticMesh{};
-            if (TryReadStaticDisplayList(path, staticMesh)) {
-                if (scan.staticMeshes.size() < kMaximumStaticMeshCandidates) {
+            if (scan.staticMeshes.size() >= kMaximumStaticMeshCandidates) {
+                scan.truncated = true;
+            } else {
+                CharacterAssetStaticMesh staticMesh{};
+                if (TryReadStaticDisplayList(path, staticMesh)) {
                     scan.staticMeshes.push_back(std::move(staticMesh));
-                } else {
-                    scan.truncated = true;
                 }
             }
         }
 
         if (scan.skeletons.size() >= kMaximumSkeletonCandidates &&
             scan.staticMeshes.size() >= kMaximumStaticMeshCandidates) {
+            scan.truncated = true;
             break;
         }
     }
