@@ -204,10 +204,10 @@ void UpdateOnlineRelay() {
     const std::string roomCode = CVarGetString(CVAR_PARTY_ONLINE_ROOM_CODE, "");
     const std::string host = CVarGetString(CVAR_PARTY_ONLINE_HOST, "anchor.hm64.org");
     const auto portValue = CVarGetInteger(CVAR_PARTY_ONLINE_PORT, 43383);
-    const auto port = static_cast<std::uint16_t>(std::clamp(portValue, 1, 65535));
     const std::string playerName = CVarGetString(CVAR_PARTY_ONLINE_PLAYER_NAME, "Player");
 
-    if (!enabled || !IsValidOnlineRoomCode(roomCode)) {
+    if (!enabled || !IsValidOnlineRoomCode(roomCode) || host.empty() ||
+        portValue < 1 || portValue > 65535) {
         if (sOnlineStarted || sPartyRuntime.GetOnlineSession().IsInRoom()) {
             ResetOnlineState();
         }
@@ -215,14 +215,14 @@ void UpdateOnlineRelay() {
     }
 
     if (!sOnlineStarted || sOnlineRoomCode != roomCode || sOnlineHost != host ||
-        sOnlinePort != port || sOnlinePlayerName != playerName) {
+        sOnlinePort != static_cast<std::uint16_t>(portValue) || sOnlinePlayerName != playerName) {
         ResetOnlineState();
         sOnlineStarted = sOnlineRelay.Connect(
-            host, port, roomCode, playerName,
+            host, static_cast<std::uint16_t>(portValue), roomCode, playerName,
             std::string(gGitCommitHash) + "-" + kOnlineProtocolVersion);
         sOnlineRoomCode = roomCode;
         sOnlineHost = host;
-        sOnlinePort = port;
+        sOnlinePort = static_cast<std::uint16_t>(portValue);
         sOnlinePlayerName = playerName;
     }
 
