@@ -69,6 +69,11 @@ int main() {
     assert(TryGrab(players, 0, 1));
     assert(players[0].carrying == 1);
     assert(players[1].motion == PlayerMotion::Carried);
+    players[0].position = {4.0F, 2.0F, 8.0F};
+    UpdateCarriedPlayers(players, 1.15F);
+    assert(std::fabs(players[1].position.x - 4.0F) < 0.0001F);
+    assert(std::fabs(players[1].position.y - 3.15F) < 0.0001F);
+    assert(std::fabs(players[1].position.z - 8.0F) < 0.0001F);
     assert(TossCarried(players, 0));
     assert(!players[0].carrying.has_value());
     assert(players[1].motion == PlayerMotion::Airborne);
@@ -87,9 +92,20 @@ int main() {
     std::vector<PlayerState> abandoned = {carrier, passenger};
     assert(TryGrab(abandoned, 2, 3));
     abandoned.erase(abandoned.begin());
-    UpdateInteractions(abandoned, 1.0F / 60.0F);
+    SanitizeInteractions(abandoned);
     assert(abandoned[0].motion == PlayerMotion::Free);
     assert(!abandoned[0].carriedBy.has_value());
+
+    PlayerState orphanCarrier;
+    orphanCarrier.id = 2;
+    PlayerState orphanPassenger;
+    orphanPassenger.id = 3;
+    orphanPassenger.position = {0.2F, 0.0F, 0.0F};
+    std::vector<PlayerState> missingTarget = {orphanCarrier, orphanPassenger};
+    assert(TryGrab(missingTarget, 2, 3));
+    missingTarget.pop_back();
+    SanitizeInteractions(missingTarget);
+    assert(!missingTarget[0].carrying.has_value());
 
     LocalSession session;
     assert(!session.IsActive());
