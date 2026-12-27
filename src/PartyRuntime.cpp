@@ -19,8 +19,8 @@ constexpr float kSharedCameraMaximumDistance = 1800.0F;
 constexpr InteractionRules kRuntimeInteractionRules{
     80.0F,  // grab range
     40.0F,  // carry height
-    360.0F, // horizontal toss speed
-    420.0F, // vertical toss impulse
+    420.0F, // horizontal toss speed
+    720.0F, // vertical toss impulse
     600.0F, // reserved for standalone interaction simulation
     0.0F,   // reserved for standalone interaction simulation
 };
