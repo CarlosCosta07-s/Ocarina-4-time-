@@ -101,9 +101,10 @@ int main() {
     assert(session.JoinControllerPort(1) == JoinResult::Joined);
     assert(session.GetPlayerCount() == 4);
     assert(session.JoinControllerPort(4) == JoinResult::InvalidControllerPort);
-    assert(session.FindPlayerForControllerPort(2) == 0);
-    assert(session.FindPlayerForControllerPort(0) == 1);
-    assert(session.GetPlayer(0) != nullptr && session.GetPlayer(0)->controllerPort == 2);
+    assert(session.FindPlayerForControllerPort(2) == 2);
+    assert(session.FindPlayerForControllerPort(0) == 0);
+    assert(session.GetPlayer(0) != nullptr && session.GetPlayer(0)->controllerPort == 0);
+    assert(session.GetPlayer(2) != nullptr && session.GetPlayer(2)->controllerPort == 2);
     assert(session.GetPlayer(4) == nullptr);
     assert(session.LeaveControllerPort(0));
     assert(session.GetPlayerCount() == 3);
