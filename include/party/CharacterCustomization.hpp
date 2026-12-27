@@ -128,6 +128,14 @@ class CharacterPartCatalog {
     std::map<std::uint16_t, CharacterPartDefinition> mParts{};
 };
 
+bool CreateCharacterPartMeshFragment(std::uint16_t sourceLimbIndex,
+                                     CharacterAttachmentPoint targetAttachment,
+                                     const CharacterBounds& sourceBounds,
+                                     const CharacterBounds& targetBounds,
+                                     const Vec3& sourceAnchor,
+                                     const Vec3& targetAnchor,
+                                     const Vec3& rotationOffsetRadians,
+                                     CharacterPartMeshFragment& output);
 bool ComputeCharacterFitTransform(const CharacterPartMeshFragment& fragment,
                                   CharacterFitTransform& output);
 bool ValidateCharacterAppearance(const CharacterAppearance& appearance,
