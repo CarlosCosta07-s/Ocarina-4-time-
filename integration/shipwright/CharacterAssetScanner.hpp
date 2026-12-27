@@ -25,6 +25,8 @@ enum class CharacterAssetLimbKind : std::uint8_t {
 struct CharacterAssetLimb {
     std::uint16_t hookLimbIndex = 0U;
     std::string resourcePath{};
+    std::string primaryDisplayListPath{};
+    std::string secondaryDisplayListPath{};
     CharacterAssetLimbKind kind = CharacterAssetLimbKind::Unsupported;
     bool hasDisplayList = false;
     bool requiresSkinning = false;
