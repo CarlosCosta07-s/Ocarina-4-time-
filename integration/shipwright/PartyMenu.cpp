@@ -53,9 +53,10 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
     ImGui::TextWrapped("Local multiplayer for up to four players. Each additional player needs a separate controller.");
     ImGui::SeparatorText("Local Multiplayer");
 
-    CVarCheckbox("Enable multiplayer##O4TLocal", CVAR_PARTY_ENABLED,
-                 CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
-                     .Tooltip("Enables the Ocarina 4 Time runtime. Required for both local and online sessions."));
+    const bool localToggleChanged =
+        CVarCheckbox("Enable multiplayer##O4TLocal", CVAR_PARTY_ENABLED,
+                     CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
+                         .Tooltip("Enables the Ocarina 4 Time runtime. Required for both local and online sessions."));
     bool localEnabled = CVarGetInteger(CVAR_PARTY_ENABLED, 0) != 0;
 
     static const char* displayModes[] = { "Split screen", "Single shared screen" };
@@ -75,16 +76,16 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
                  CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
                      .Tooltip("Connects one game instance to an Anchor room. Online play is experimental."));
     bool onlineEnabled = CVarGetInteger(CVAR_PARTY_ONLINE_ENABLED, 0) != 0;
-    if (onlineEnabled && !localEnabled) {
+    if (localToggleChanged && !localEnabled && onlineEnabled) {
+        CVarSetInteger(CVAR_PARTY_ONLINE_ENABLED, 0);
+        SaveSettings();
+        onlineEnabled = false;
+    } else if (onlineEnabled && !localEnabled) {
         // Online uses the same runtime and Link actor adapter; enabling it also
         // activates the multiplayer runtime rather than leaving a dead relay CVar.
         CVarSetInteger(CVAR_PARTY_ENABLED, 1);
         SaveSettings();
         localEnabled = true;
-    } else if (!localEnabled && onlineEnabled) {
-        CVarSetInteger(CVAR_PARTY_ONLINE_ENABLED, 0);
-        SaveSettings();
-        onlineEnabled = false;
     }
 
     ImGui::Text("Anchor server");
