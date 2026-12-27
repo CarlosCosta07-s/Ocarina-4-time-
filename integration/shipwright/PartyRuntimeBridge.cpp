@@ -39,6 +39,11 @@ namespace {
 #define CVAR_PARTY_ONLINE_HOST CVAR_ENHANCEMENT("Ocarina4TimeOnlineHost")
 #define CVAR_PARTY_ONLINE_PORT CVAR_ENHANCEMENT("Ocarina4TimeOnlinePort")
 #define CVAR_PARTY_ONLINE_PLAYER_NAME CVAR_ENHANCEMENT("Ocarina4TimeOnlinePlayerName")
+#define CVAR_PARTY_CUSTOMIZATION_ENABLED CVAR_ENHANCEMENT("Ocarina4TimeCustomizationEnabled")
+#define CVAR_PARTY_PLAYER1_TUNIC CVAR_ENHANCEMENT("Ocarina4TimePlayer1Tunic")
+#define CVAR_PARTY_PLAYER2_TUNIC CVAR_ENHANCEMENT("Ocarina4TimePlayer2Tunic")
+#define CVAR_PARTY_PLAYER3_TUNIC CVAR_ENHANCEMENT("Ocarina4TimePlayer3Tunic")
+#define CVAR_PARTY_PLAYER4_TUNIC CVAR_ENHANCEMENT("Ocarina4TimePlayer4Tunic")
 
 party::PartyRuntime sPartyRuntime{};
 OnlineRelayClient sOnlineRelay{};
@@ -107,6 +112,30 @@ void ClearRemotePlayerNames() {
     for (std::string& name : sRemotePlayerNames) {
         name.clear();
     }
+}
+
+int GetPlayerTunicOverride(std::uint8_t playerId) {
+    switch (playerId) {
+        case 0U: return CVarGetInteger(CVAR_PARTY_PLAYER1_TUNIC, -1);
+        case 1U: return CVarGetInteger(CVAR_PARTY_PLAYER2_TUNIC, -1);
+        case 2U: return CVarGetInteger(CVAR_PARTY_PLAYER3_TUNIC, -1);
+        case 3U: return CVarGetInteger(CVAR_PARTY_PLAYER4_TUNIC, -1);
+        default: return -1;
+    }
+}
+
+std::array<std::int8_t, party::kMaxLocalPlayers> GetAppearanceTunicOverrides() {
+    std::array<std::int8_t, party::kMaxLocalPlayers> overrides{};
+    overrides.fill(-1);
+    if (CVarGetInteger(CVAR_PARTY_CUSTOMIZATION_ENABLED, 0) == 0) {
+        return overrides;
+    }
+
+    for (std::uint8_t playerId = 0U; playerId < party::kMaxLocalPlayers; ++playerId) {
+        const int value = GetPlayerTunicOverride(playerId);
+        overrides[playerId] = static_cast<std::int8_t>(std::clamp(value, -1, 2));
+    }
+    return overrides;
 }
 
 bool ReadJsonFloat(const nlohmann::json& object, const char* key, float& output) {
@@ -587,7 +616,12 @@ void SendLocalOnlineState() {
     packet["movementFlags"] = player->skelAnime.movementFlags;
     packet["currentBoots"] = player->currentBoots;
     packet["currentShield"] = player->currentShield;
-    packet["currentTunic"] = player->currentTunic;
+    const int selectedTunic = CVarGetInteger(CVAR_PARTY_CUSTOMIZATION_ENABLED, 0) != 0
+                                  ? GetPlayerTunicOverride(0U)
+                                  : -1;
+    packet["currentTunic"] = selectedTunic >= 0 && selectedTunic <= 2
+                                 ? selectedTunic
+                                 : player->currentTunic;
     packet["buttonItem0"] = gSaveContext.equips.buttonItems[0];
     packet["itemAction"] = player->itemAction;
     packet["heldItemAction"] = player->heldItemAction;
@@ -671,6 +705,15 @@ void TickPartyRuntime() {
 
 void RegisterHooks() {
     COND_HOOK(OnGameFrameUpdate, true, []() { TickPartyRuntime(); });
+    COND_HOOK(OnPlayDrawBegin, true, []() {
+        CoopAvatarActor_BeginAppearanceDraw(gPlayState, GetAppearanceTunicOverrides());
+    });
+    COND_HOOK(OnPlayDrawEnd, true, []() {
+        CoopAvatarActor_EndAppearanceDraw(gPlayState);
+    });
+    COND_HOOK(OnPlayDestroy, true, []() {
+        CoopAvatarActor_ResetAppearanceDraw();
+    });
     COND_HOOK(OnPlayerUpdate, true, []() {
         if (sWasEnabled && CVarGetInteger(CVAR_PARTY_ENABLED, 0) != 0) {
             CoopAvatarActor_UpdateMainPlayerInteraction(gPlayState, sPartyRuntime);
@@ -736,4 +779,6 @@ static RegisterShipInitFunc sPartyRuntimeBridgeInit(
     Ocarina4Time::RegisterPartyRuntimeBridge,
     {CVAR_PARTY_ENABLED, CVAR_PARTY_DISPLAY_MODE, CVAR_PARTY_ONLINE_ENABLED,
      CVAR_PARTY_ONLINE_ROOM_CODE, CVAR_PARTY_ONLINE_HOST, CVAR_PARTY_ONLINE_PORT,
-     CVAR_PARTY_ONLINE_PLAYER_NAME});
+     CVAR_PARTY_ONLINE_PLAYER_NAME, CVAR_PARTY_CUSTOMIZATION_ENABLED,
+     CVAR_PARTY_PLAYER1_TUNIC, CVAR_PARTY_PLAYER2_TUNIC,
+     CVAR_PARTY_PLAYER3_TUNIC, CVAR_PARTY_PLAYER4_TUNIC});
