@@ -71,7 +71,7 @@ O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInt
 - `gEnhancements.Ocarina4TimeOnlineEnabled`: ativa a conexão experimental; também liga o runtime principal.
 - `gEnhancements.Ocarina4TimeOnlineHost`, `OnlinePort`, `OnlinePlayerName` e `OnlineRoomCode`: dados de conexão editáveis no painel. O toggle online reserva as portas 1–3 imediatamente, mesmo antes de a configuração estar completa.
 
-O hook `OnGameFrameUpdate` é chamado depois de `gameState->main` e da chamada de desenho do frame. Por isso, o núcleo lê os controles e calcula interações no fim do frame; os avatares consomem os inputs na próxima atualização dos atores, com latência de até um frame. O hook `OnPlayerUpdate` é executado dentro da atualização de Link e aplica os estados de transporte ao jogador original.
+O hook `OnGameFrameUpdate` é chamado depois de `gameState->main` e da chamada de desenho do frame. Por isso, o núcleo lê os controles e calcula interações no fim do frame; os avatares consomem os inputs na próxima atualização dos atores, com latência de até um frame. Esse hook também limpa o estado do painel de aparência quando `gPlayState` deixa de existir ou quando a pausa é encerrada, evitando reset durante a própria renderização da pausa. O hook `OnPlayerUpdate` é executado dentro da atualização de Link e aplica os estados de transporte ao jogador original.
 
 ## Mapeamento de controles
 
