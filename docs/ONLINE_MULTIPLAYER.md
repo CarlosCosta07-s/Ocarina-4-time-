@@ -28,7 +28,7 @@ O mod local precisa estar ativado e todos os participantes precisam usar builds 
 ## Mensagens implementadas
 
 - \`HANDSHAKE\`: entrada no relay Anchor com sala isolada e metadados do cliente.
-- \`ALL_CLIENT_STATE\`: identificação da lista de participantes e atribuição dos slots remotos 1–3.
+- \`ALL_CLIENT_STATE\`: identificação da lista de participantes e atribuição dos slots remotos 1–3; os nomes são vinculados ao slot pelo `clientId`, e não pela posição no array recebido do relay.
 - \`SERVER_MESSAGE\` e \`DISABLE_ANCHOR\`: avisos administrativos do Anchor; o bridge preserva a mensagem do servidor e a apresenta no painel, mesmo quando o transporte passa temporariamente ao estado não pronto.
 - \`O4T_PLAYER_STATE\`: snapshot periódico próprio do mod. O relay Anchor encaminha tipos desconhecidos por broadcast para todos os outros clientes da sala, portanto um snapshot com 24 juntas é transmitido uma única vez por frame em vez de ser duplicado para cada peer.
 - Cada snapshot inclui sequência (`o4tSequence`), cena (`sceneNum`), sala (`o4tRoomId`), entrada, posição/rotação (`posRot`), velocidade/direção (`o4tVelocity`/`o4tFacing`), idade do Link, 24 rotações do esqueleto, deslocamento anterior, rotação do braço superior e dados de equipamento/modelo. O relay preserva o JSON e o retransmite aos outros clientes da mesma sala.
