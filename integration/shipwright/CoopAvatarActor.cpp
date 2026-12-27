@@ -34,6 +34,10 @@ std::array<bool, party::kMaxLocalPlayers> sInputReady{};
 std::array<party::PlayerMotion, party::kMaxLocalPlayers> sLastMotion{};
 std::array<std::int8_t, party::kMaxLocalPlayers> sAvatarAge{{-1, -1, -1, -1}};
 std::array<bool, party::kMaxLocalPlayers> sAvatarWasRemote{};
+std::array<Player*, party::kMaxLocalPlayers> sAppearanceDrawPlayers{};
+std::array<s8, party::kMaxLocalPlayers> sAppearanceOriginalTunics{};
+bool sAppearanceDrawActive = false;
+PlayState* sAppearanceDrawPlay = nullptr;
 
 enum class AvatarAnimationMode : std::uint8_t {
     Idle,
@@ -464,6 +468,31 @@ void SpawnAvatar(PlayState* play, Player* mainPlayer, std::uint8_t playerId) {
                 x, y, z, 0, mainPlayer->actor.shape.rot.y, 0, static_cast<s16>(playerId));
 }
 
+void RestoreAppearanceDraw(PlayState* play) {
+    if (!sAppearanceDrawActive) {
+        return;
+    }
+
+    if (play != nullptr && play == sAppearanceDrawPlay) {
+        for (std::uint8_t playerId = 0U; playerId < party::kMaxLocalPlayers; ++playerId) {
+            Player* savedPlayer = sAppearanceDrawPlayers[playerId];
+            if (savedPlayer == nullptr) {
+                continue;
+            }
+
+            Actor* currentActor = FindPlayerActor(play, playerId);
+            if (currentActor == reinterpret_cast<Actor*>(savedPlayer)) {
+                savedPlayer->currentTunic = sAppearanceOriginalTunics[playerId];
+            }
+        }
+    }
+
+    sAppearanceDrawPlayers.fill(nullptr);
+    sAppearanceOriginalTunics.fill(0);
+    sAppearanceDrawActive = false;
+    sAppearanceDrawPlay = nullptr;
+}
+
 void PublishActorState(party::PlayerContext& context, const Actor* actor) {
     const float yaw = static_cast<float>(actor->shape.rot.y) * (kPi / 32768.0F);
     context.actorToken = reinterpret_cast<std::uintptr_t>(actor);
@@ -478,6 +507,58 @@ void PublishActorState(party::PlayerContext& context, const Actor* actor) {
 }
 
 } // namespace
+
+void CoopAvatarActor_BeginAppearanceDraw(
+    PlayState* play, const std::array<std::int8_t, party::kMaxLocalPlayers>& tunicOverrides) {
+    // Recover from a skipped/aborted draw before starting another scoped override.
+    RestoreAppearanceDraw(play);
+    if (play == nullptr || GET_PLAYER(play) == nullptr) {
+        return;
+    }
+
+    for (std::uint8_t playerId = 0U; playerId < party::kMaxLocalPlayers; ++playerId) {
+        const std::int8_t tunic = tunicOverrides[playerId];
+        if (tunic < 0 || tunic > 2) {
+            continue;
+        }
+
+        if (playerId != 0U) {
+            const party::PlayerContext* context =
+                sPlayerContexts != nullptr ? sPlayerContexts->Get(playerId) : nullptr;
+            if (context == nullptr || context->remote) {
+                continue;
+            }
+        }
+
+        Actor* actor = FindPlayerActor(play, playerId);
+        if (actor == nullptr) {
+            continue;
+        }
+
+        Player* player = reinterpret_cast<Player*>(actor);
+        sAppearanceDrawPlayers[playerId] = player;
+        sAppearanceOriginalTunics[playerId] = player->currentTunic;
+        player->currentTunic = static_cast<s8>(tunic);
+        sAppearanceDrawActive = true;
+    }
+
+    if (sAppearanceDrawActive) {
+        sAppearanceDrawPlay = play;
+    }
+}
+
+void CoopAvatarActor_EndAppearanceDraw(PlayState* play) {
+    RestoreAppearanceDraw(play);
+}
+
+void CoopAvatarActor_ResetAppearanceDraw() {
+    // OnPlayDestroy runs while the old PlayState is being torn down. Drop raw
+    // pointers without dereferencing actors from a scene that is about to die.
+    sAppearanceDrawPlayers.fill(nullptr);
+    sAppearanceOriginalTunics.fill(0);
+    sAppearanceDrawActive = false;
+    sAppearanceDrawPlay = nullptr;
+}
 
 void CoopAvatarActor_ResetMainPlayerInteraction(PlayState* play) {
     if (play != nullptr && GET_PLAYER(play) != nullptr &&
