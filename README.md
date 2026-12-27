@@ -40,8 +40,8 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 | Simulador de movimento independente por jogador | Implementado e testado como protótipo isolado; não conectado à física do jogo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
-| Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas e cobertas por teste de runtime |
-| Seleção de alvo e saneamento de vínculos | Implementados no núcleo; cobertos por testes |
+| Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas; teste de runtime adicionado, execução ainda não confirmada |
+| Seleção de alvo e saneamento de vínculos | Implementados no núcleo; testes adicionados |
 | Transporte e arremesso no ator Shipwright | Adaptador experimental adicionado; precisa de build e teste in-game |
 | Poses independentes de câmera | Implementadas e testadas no núcleo |
 | Viewports 1–4 | Implementados e testados no núcleo |
