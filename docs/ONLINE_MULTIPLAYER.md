@@ -25,6 +25,10 @@ As CVars registradas pelo bridge são:
 
 O mod local precisa estar ativado e todos os participantes precisam usar builds compatíveis. O painel `Network → Ocarina 4 Time` já expõe as configurações de conexão, customização visual por slot, campo de código, nome, host/porta e estado básico (offline, conectando, aguardando, pronto ou sala cheia). Quando a sessão está pronta, também mostra os participantes admitidos no roster, seus slots, nomes anunciados ao Anchor e IDs de peer. Convites, chat e mensagens de erro detalhadas ainda não estão implementados.
 
+## Personagens modulares — sincronização pendente
+
+O núcleo já representa uma aparência como IDs de peças por slot e monta uma lista validada de fragmentos de malha a partir do catálogo local. A transmissão desses IDs e a verificação de que todos os clientes possuem o mesmo catálogo ainda não foram conectadas ao protocolo online. Não envie caminhos de recursos arbitrários recebidos pela rede para o carregador de assets: a futura mensagem deverá transportar apenas IDs validados de peças, com uma versão/assinatura de catálogo compatível entre participantes.
+
 ## Aparência dos participantes
 
 O seletor de túnica visual do painel é independente para cada slot local. O snapshot `O4T_PLAYER_STATE` envia o estilo escolhido pelo jogador que controla o Link; os clientes remotos aplicam esse valor ao modelo recebido, sem alterar o equipamento salvo ou as regras de gameplay do remetente. O modo `Use equipped tunic` envia a túnica real que o jogo está usando. O formato JSON não mudou nesta etapa, portanto a versão do protocolo continua `o4t-proto-4`.
