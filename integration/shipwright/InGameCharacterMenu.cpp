@@ -78,16 +78,16 @@ void UpdateInGameCharacterMenu(PlayState* play) {
     }
 
     const std::uint16_t pressed = play->state.input[0].press.button;
-    if ((pressed & BTN_L) != 0U) {
+    if ((pressed & BTN_CDOWN) != 0U) {
         sMenuOpen = !sMenuOpen;
         return;
     }
 
-    if (!sMenuOpen) {
+    if (!sMenuOpen || play->pauseCtx.pageIndex == PAUSE_QUEST) {
         return;
     }
 
-    if ((pressed & BTN_CDOWN) != 0U) {
+    if ((pressed & BTN_CUP) != 0U) {
         sSelectedPlayer = static_cast<std::uint8_t>((sSelectedPlayer + 1U) % 4U);
     }
 
@@ -141,11 +141,16 @@ void DrawInGameCharacterMenu(PlayState* play) {
 
     GfxPrint_SetColor(&printer, 195, 195, 185, 255);
     GfxPrint_SetPos(&printer, 4, 20);
-    GfxPrint_Printf("L: CLOSE / OPEN");
-    GfxPrint_SetPos(&printer, 4, 22);
-    GfxPrint_Printf("C-DOWN: NEXT PLAYER");
-    GfxPrint_SetPos(&printer, 4, 24);
-    GfxPrint_Printf("C-LEFT / RIGHT: TUNIC");
+    GfxPrint_Printf("C-DOWN: OPEN / CLOSE");
+    if (play->pauseCtx.pageIndex == PAUSE_QUEST) {
+        GfxPrint_SetPos(&printer, 4, 22);
+        GfxPrint_Printf("CHANGE PAUSE PAGE TO EDIT");
+    } else {
+        GfxPrint_SetPos(&printer, 4, 22);
+        GfxPrint_Printf("C-UP: NEXT PLAYER");
+        GfxPrint_SetPos(&printer, 4, 24);
+        GfxPrint_Printf("C-LEFT / RIGHT: TUNIC");
+    }
 
     gfx = GfxPrint_Close(&printer);
     GfxPrint_Destroy(&printer);
