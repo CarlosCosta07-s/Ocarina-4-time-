@@ -19,8 +19,8 @@ constexpr float kSharedCameraMaximumDistance = 1800.0F;
 constexpr InteractionRules kRuntimeInteractionRules{
     80.0F,  // grab range
     40.0F,  // carry height
-    300.0F, // horizontal toss speed
-    240.0F, // vertical toss impulse
+    360.0F, // horizontal toss speed
+    420.0F, // vertical toss impulse
     600.0F, // reserved for standalone interaction simulation
     0.0F,   // reserved for standalone interaction simulation
 };
@@ -83,7 +83,7 @@ void ProcessPartyInteractions(PlayerContextRegistry& contexts) {
     }
 
     SanitizeInteractions(players);
-    UpdateCarriedPlayers(players, kRuntimeInteractionRules.carryOffsetY);
+    UpdateCarriedPlayers(players, kRuntimeInteractionRules.carryOffsetY, 24.0F);
 
     for (const PlayerState& player : players) {
         if (PlayerContext* context = contexts.Get(player.id)) {
