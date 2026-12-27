@@ -1,0 +1,114 @@
+#include "party/PartyInteraction.hpp"
+
+#include <algorithm>
+#include <cmath>
+
+namespace party {
+namespace {
+
+PlayerState* FindPlayer(std::vector<PlayerState>& players, std::uint8_t id) {
+    const auto it = std::find_if(players.begin(), players.end(), [id](const PlayerState& player) {
+        return player.id == id;
+    });
+    return it == players.end() ? nullptr : &(*it);
+}
+
+float DistanceSquaredXZ(const Vec3& a, const Vec3& b) {
+    const float dx = a.x - b.x;
+    const float dz = a.z - b.z;
+    return dx * dx + dz * dz;
+}
+
+} // namespace
+
+bool TryGrab(std::vector<PlayerState>& players, std::uint8_t carrierId, std::uint8_t targetId,
+             const InteractionRules& rules) {
+    if (carrierId == targetId || rules.grabRange < 0.0F) {
+        return false;
+    }
+
+    PlayerState* carrier = FindPlayer(players, carrierId);
+    PlayerState* target = FindPlayer(players, targetId);
+    if (carrier == nullptr || target == nullptr || carrier->motion != PlayerMotion::Free ||
+        target->motion != PlayerMotion::Free || carrier->carrying.has_value() || target->carrying.has_value() ||
+        target->carriedBy.has_value()) {
+        return false;
+    }
+
+    if (DistanceSquaredXZ(carrier->position, target->position) > rules.grabRange * rules.grabRange) {
+        return false;
+    }
+
+    carrier->carrying = targetId;
+    target->carriedBy = carrierId;
+    target->motion = PlayerMotion::Carried;
+    target->velocity = {};
+    target->position = {carrier->position.x, carrier->position.y + rules.carryOffsetY,
+                        carrier->position.z};
+    return true;
+}
+
+bool TossCarried(std::vector<PlayerState>& players, std::uint8_t carrierId,
+                 const InteractionRules& rules) {
+    PlayerState* carrier = FindPlayer(players, carrierId);
+    if (carrier == nullptr || !carrier->carrying.has_value()) {
+        return false;
+    }
+
+    PlayerState* target = FindPlayer(players, *carrier->carrying);
+    carrier->carrying.reset();
+    if (target == nullptr || target->carriedBy != carrierId || target->motion != PlayerMotion::Carried) {
+        return false;
+    }
+
+    float dirX = carrier->facingX;
+    float dirZ = carrier->facingZ;
+    const float magnitude = std::sqrt(dirX * dirX + dirZ * dirZ);
+    if (magnitude > 0.0001F) {
+        dirX /= magnitude;
+        dirZ /= magnitude;
+    } else {
+        dirX = 0.0F;
+        dirZ = 1.0F;
+    }
+
+    target->carriedBy.reset();
+    target->motion = PlayerMotion::Airborne;
+    target->velocity = {dirX * rules.tossSpeed, rules.tossLift, dirZ * rules.tossSpeed};
+    return true;
+}
+
+void UpdateInteractions(std::vector<PlayerState>& players, float deltaSeconds,
+                        const InteractionRules& rules) {
+    const float dt = std::clamp(deltaSeconds, 0.0F, 0.05F);
+
+    for (PlayerState& player : players) {
+        if (player.motion == PlayerMotion::Carried && player.carriedBy.has_value()) {
+            const auto it = std::find_if(players.begin(), players.end(), [&player](const PlayerState& candidate) {
+                return candidate.id == *player.carriedBy;
+            });
+
+            if (it == players.end() || it->carrying != player.id || it->motion != PlayerMotion::Free) {
+                player.carriedBy.reset();
+                player.motion = PlayerMotion::Free;
+            } else {
+                player.position = {it->position.x, it->position.y + rules.carryOffsetY, it->position.z};
+            }
+        }
+
+        if (player.motion == PlayerMotion::Airborne) {
+            player.position.x += player.velocity.x * dt;
+            player.position.y += player.velocity.y * dt;
+            player.position.z += player.velocity.z * dt;
+            player.velocity.y -= rules.gravity * dt;
+
+            if (player.position.y <= rules.floorY) {
+                player.position.y = rules.floorY;
+                player.velocity = {};
+                player.motion = PlayerMotion::Free;
+            }
+        }
+    }
+}
+
+} // namespace party
