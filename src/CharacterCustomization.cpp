@@ -43,6 +43,69 @@ bool IsValidBounds(const CharacterBounds& bounds, Vec3& extent) {
            extent.y > kMinimumExtent && extent.z > kMinimumExtent;
 }
 
+Vec3 RotateEulerXYZ(const Vec3& value, const Vec3& rotation) {
+    // The runtime transform applies X, then Y, then Z rotation. The same order
+    // is used for bounds and anchors so their final positions remain coherent.
+    const float cosX = std::cos(rotation.x);
+    const float sinX = std::sin(rotation.x);
+    const float cosY = std::cos(rotation.y);
+    const float sinY = std::sin(rotation.y);
+    const float cosZ = std::cos(rotation.z);
+    const float sinZ = std::sin(rotation.z);
+
+    const float afterXy = value.y * cosX - value.z * sinX;
+    const float afterXz = value.y * sinX + value.z * cosX;
+    const float afterYx = value.x * cosY + afterXz * sinY;
+    const float afterYz = -value.x * sinY + afterXz * cosY;
+
+    return {
+        afterYx * cosZ - afterXy * sinZ,
+        afterYx * sinZ + afterXy * cosZ,
+        afterYz,
+    };
+}
+
+bool GetRotatedBoundsExtent(const CharacterBounds& bounds,
+                            const Vec3& rotation,
+                            Vec3& rotatedExtent) {
+    Vec3 minimum{
+        std::numeric_limits<float>::max(),
+        std::numeric_limits<float>::max(),
+        std::numeric_limits<float>::max(),
+    };
+    Vec3 maximum{
+        std::numeric_limits<float>::lowest(),
+        std::numeric_limits<float>::lowest(),
+        std::numeric_limits<float>::lowest(),
+    };
+
+    for (unsigned int corner = 0U; corner < 8U; ++corner) {
+        const Vec3 sourceCorner{
+            (corner & 1U) != 0U ? bounds.maximum.x : bounds.minimum.x,
+            (corner & 2U) != 0U ? bounds.maximum.y : bounds.minimum.y,
+            (corner & 4U) != 0U ? bounds.maximum.z : bounds.minimum.z,
+        };
+        const Vec3 rotated = RotateEulerXYZ(sourceCorner, rotation);
+        if (!IsFiniteVec3(rotated)) {
+            return false;
+        }
+        minimum.x = std::min(minimum.x, rotated.x);
+        minimum.y = std::min(minimum.y, rotated.y);
+        minimum.z = std::min(minimum.z, rotated.z);
+        maximum.x = std::max(maximum.x, rotated.x);
+        maximum.y = std::max(maximum.y, rotated.y);
+        maximum.z = std::max(maximum.z, rotated.z);
+    }
+
+    rotatedExtent = {
+        maximum.x - minimum.x,
+        maximum.y - minimum.y,
+        maximum.z - minimum.z,
+    };
+    return IsFiniteVec3(rotatedExtent) && rotatedExtent.x > kMinimumExtent &&
+           rotatedExtent.y > kMinimumExtent && rotatedExtent.z > kMinimumExtent;
+}
+
 std::uint8_t GetAgeMask(CharacterAge age) {
     switch (age) {
         case CharacterAge::Child:
@@ -115,31 +178,42 @@ bool ComputeCharacterFitTransform(const CharacterPartMeshFragment& fragment,
                                   CharacterFitTransform& output) {
     Vec3 sourceExtent{};
     Vec3 targetExtent{};
+    Vec3 rotatedSourceExtent{};
     if (!IsValidBounds(fragment.sourceBounds, sourceExtent) ||
         !IsValidBounds(fragment.targetBounds, targetExtent) ||
         !IsFiniteVec3(fragment.sourceAnchor) || !IsFiniteVec3(fragment.targetAnchor) ||
-        !IsFiniteVec3(fragment.rotationOffsetRadians)) {
+        !IsFiniteVec3(fragment.rotationOffsetRadians) ||
+        !GetRotatedBoundsExtent(fragment.sourceBounds, fragment.rotationOffsetRadians,
+                                rotatedSourceExtent)) {
         return false;
     }
 
-    // Uniform scaling preserves the donor mesh proportions. The minimum
-    // axis ratio keeps the complete part inside the target Link attachment bounds.
+    // Fit the rotated axis-aligned bounds, not the unrotated donor box.
+    // Uniform scaling preserves proportions while containing the rotated mesh.
     const float scale = std::min({
-        targetExtent.x / sourceExtent.x,
-        targetExtent.y / sourceExtent.y,
-        targetExtent.z / sourceExtent.z,
+        targetExtent.x / rotatedSourceExtent.x,
+        targetExtent.y / rotatedSourceExtent.y,
+        targetExtent.z / rotatedSourceExtent.z,
     });
     if (!IsFinite(scale) || scale < kMinimumFitScale || scale > kMaximumFitScale) {
         return false;
     }
 
+    const Vec3 scaledSourceAnchor{
+        fragment.sourceAnchor.x * scale,
+        fragment.sourceAnchor.y * scale,
+        fragment.sourceAnchor.z * scale,
+    };
+    const Vec3 rotatedSourceAnchor = RotateEulerXYZ(scaledSourceAnchor,
+                                                     fragment.rotationOffsetRadians);
+
     CharacterFitTransform fit{};
     fit.scale = {scale, scale, scale};
     fit.rotationRadians = fragment.rotationOffsetRadians;
     fit.translation = {
-        fragment.targetAnchor.x - fragment.sourceAnchor.x * scale,
-        fragment.targetAnchor.y - fragment.sourceAnchor.y * scale,
-        fragment.targetAnchor.z - fragment.sourceAnchor.z * scale,
+        fragment.targetAnchor.x - rotatedSourceAnchor.x,
+        fragment.targetAnchor.y - rotatedSourceAnchor.y,
+        fragment.targetAnchor.z - rotatedSourceAnchor.z,
     };
     if (!IsFiniteVec3(fit.translation)) {
         return false;
