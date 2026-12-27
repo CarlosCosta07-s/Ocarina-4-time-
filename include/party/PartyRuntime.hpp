@@ -1,5 +1,6 @@
 #pragma once
 
+#include "party/OnlineSession.hpp"
 #include "party/PlayerContext.hpp"
 #include "party/ShipwrightInputAdapter.hpp"
 
@@ -37,6 +38,8 @@ class PartyRuntime {
     const LocalSession& GetSession() const;
     PlayerContextRegistry& GetContexts();
     const PlayerContextRegistry& GetContexts() const;
+    OnlineSession& GetOnlineSession();
+    const OnlineSession& GetOnlineSession() const;
 
     void SetDisplayMode(DisplayMode mode);
     DisplayMode GetDisplayMode() const;
@@ -50,6 +53,7 @@ class PartyRuntime {
 
     ShipwrightInputAdapter mInputAdapter{};
     LocalSession mSession{};
+    OnlineSession mOnlineSession{};
     PlayerContextRegistry mContexts{};
     DisplayMode mDisplayMode = DisplayMode::SplitScreen;
     CameraRig mSharedCamera{};
