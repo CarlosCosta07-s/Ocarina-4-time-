@@ -205,7 +205,7 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
     }
     ImGui::TextWrapped("Split screen gives each player an independent view. Single shared screen uses one shared view; final camera and viewport presentation still needs in-game validation.");
 
-    ImGui::TextWrapped("Character appearance is edited from the in-game pause screen. Pause the game and press L to open the Ocarina 4 Time appearance panel.");
+    ImGui::TextWrapped("Character appearance is edited inside the game. Open the pause screen and press C-Down to show or hide the Ocarina 4 Time appearance panel.");
     if (CVarGetInteger(CVAR_PARTY_DEVELOPER_TOOLS, 0) != 0) {
         DrawCharacterModelExplorer();
     }
