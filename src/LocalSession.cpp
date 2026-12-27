@@ -18,15 +18,17 @@ JoinResult LocalSession::JoinControllerPort(std::uint8_t controllerPort) {
         return JoinResult::AlreadyJoined;
     }
 
-    const auto freeSlot = std::find_if(mPlayers.begin(), mPlayers.end(), [](const LocalPlayerSlot& slot) {
-        return !slot.active;
-    });
-    if (freeSlot == mPlayers.end()) {
-        return JoinResult::SessionFull;
+    // Player IDs are permanently bound to physical controller ports.
+    // Shipwright routes the original Link input through port 0, so a secondary
+    // controller must never occupy player slot 0.
+    LocalPlayerSlot& slot = mPlayers[controllerPort];
+    if (slot.active) {
+        return JoinResult::AlreadyJoined;
     }
 
-    freeSlot->controllerPort = controllerPort;
-    freeSlot->active = true;
+    slot.playerId = controllerPort;
+    slot.controllerPort = controllerPort;
+    slot.active = true;
     ++mPlayerCount;
     return JoinResult::Joined;
 }
