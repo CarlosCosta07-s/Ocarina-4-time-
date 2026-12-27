@@ -82,6 +82,10 @@ struct CharacterPartMeshFragment {
     CharacterAttachmentPoint targetAttachment = CharacterAttachmentPoint::Head;
     CharacterBounds sourceBounds{};
     CharacterBounds targetBounds{};
+    // Concrete OTR mesh paths are retained so the Shipwright adapter can load
+    // the exact donor display list without reverse-resolving a limb at draw time.
+    std::string sourceDisplayListPath{};
+    std::string secondaryDisplayListPath{};
     Vec3 sourceAnchor{};
     Vec3 targetAnchor{};
     Vec3 rotationOffsetRadians{};
@@ -108,6 +112,8 @@ struct ResolvedCharacterMesh {
     CharacterAttachmentPoint targetAttachment = CharacterAttachmentPoint::Head;
     std::string sourceSkeletonPath{};
     std::uint16_t sourceLimbIndex = 0U;
+    std::string sourceDisplayListPath{};
+    std::string secondaryDisplayListPath{};
     CharacterFitTransform fit{};
 };
 
