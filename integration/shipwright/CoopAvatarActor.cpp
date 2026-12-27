@@ -148,9 +148,9 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
     // Shipwright owns gravity and scene collision.
     Actor_MoveXZGravity(actor);
     Actor_UpdateBgCheckInfo(play, actor, 26.0F, 6.0F, 100.0F, 7);
-    // Player_Init's shared model initializer selected Link's model-specific
-    // wait animation. Advance it through the same Link animation path as the
-    // original player, without executing the global Player_Update callback.
+    // play->playerInit initializes the model-specific wait animation from
+    // modelAnimType. Advance it through Link's native animation path without
+    // executing the global Player_Update callback.
     LinkAnimation_Update(play, &player->skelAnime);
 }
 
