@@ -2,7 +2,7 @@
 
 Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
 
-> Estado atual: núcleo experimental 0.12.0. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge no hook `OnGameFrameUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável.
+> Estado atual: núcleo experimental 0.12.1. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge no hook `OnGameFrameUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável.
 
 ## Recursos do núcleo independente
 
@@ -21,7 +21,8 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 - Câmeras independentes atualizadas a partir da entrada de cada jogador e convertidas para posição/alvo em espaço de mundo.
 - Simulador independente de movimento local, com direção relativa à câmera, aceleração/desaceleração e estados de carregamento/arremesso respeitados.
 - Adaptador de movimento para Shipwright: converte stick/câmera em velocidade e yaw para `Actor_MoveXZGravity`; colisão e gravidade continuam pertencendo ao engine.
-- Ações de agarrar e arremessar acionadas pelos botões individuais no `PartyRuntime`; seleção automática do jogador secundário elegível mais próximo.
+- Ações de agarrar e arremessar acionadas pelos botões individuais no `PartyRuntime`; seleção automática do jogador secundário elegível mais próximo, respeitando alcance horizontal e diferença de altura entre pisos.
+- Validação de alcance, deslocamento e impulsos para evitar que valores NaN/infinito contaminem os estados de transporte ou arremesso.
 - Estado de carregamento sincronizado com o portador, deslocamento à frente do personagem e limpeza de vínculos quando um jogador desconecta.
 - Arremesso convertido para impulso na escala de mundo de Ocarina of Time; gravidade e colisão continuam no engine.
 
@@ -42,6 +43,7 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 | Proprietário de ações globais | Implementado e testado no núcleo |
 | Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas; teste de runtime adicionado, execução ainda não confirmada |
 | Seleção de alvo e saneamento de vínculos | Implementados no núcleo; testes adicionados |
+| Limite vertical para agarrar | Implementado: alcance vertical máximo de 64 unidades no runtime |
 | Transporte e arremesso no ator Shipwright | Adaptador experimental adicionado; precisa de build e teste in-game |
 | Poses independentes de câmera | Implementadas e testadas no núcleo |
 | Viewports 1–4 | Implementados e testados no núcleo |
