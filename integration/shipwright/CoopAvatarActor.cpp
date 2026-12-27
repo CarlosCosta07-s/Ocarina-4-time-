@@ -8,6 +8,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <chrono>
 
 extern "C" {
 #include "macros.h"
@@ -35,6 +36,8 @@ std::array<std::int8_t, party::kMaxLocalPlayers> sAvatarAge{{-1, -1, -1, -1}};
 std::array<bool, party::kMaxLocalPlayers> sAvatarWasRemote{};
 std::array<std::array<Vec3s, party::kRemoteSkeletonLimbCount>, party::kMaxLocalPlayers>
     sRemoteJointTables{};
+std::array<std::chrono::steady_clock::time_point, party::kMaxLocalPlayers> sRemoteLastUpdate{};
+std::array<bool, party::kMaxLocalPlayers> sRemoteHasUpdate{};
 party::PlayerContextRegistry* sPlayerContexts = nullptr;
 
 void CoopAvatarActor_Init(Actor* actor, PlayState* play);
@@ -154,6 +157,8 @@ void CoopAvatarActor_Destroy(Actor* actor, PlayState* play) {
         sLastMotion[playerId] = party::PlayerMotion::Free;
         sAvatarAge[playerId] = -1;
         sAvatarWasRemote[playerId] = false;
+        sRemoteHasUpdate[playerId] = false;
+        sRemoteLastUpdate[playerId] = {};
         // Actor_Delete frees this allocation immediately after the destroy callback.
         // Clear the registry token here so no context keeps a dangling actor pointer.
         if (sPlayerContexts != nullptr) {
@@ -226,15 +231,27 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
         const float dy = target.y - actor->world.pos.y;
         const float dz = target.z - actor->world.pos.z;
         const float distanceSquared = dx * dx + dy * dy + dz * dz;
-        if (!std::isfinite(distanceSquared) || distanceSquared > 40000.0F) {
+        const auto now = std::chrono::steady_clock::now();
+        float elapsedSeconds = 1.0F / 60.0F;
+        if (sRemoteHasUpdate[playerId]) {
+            elapsedSeconds = std::chrono::duration<float>(now - sRemoteLastUpdate[playerId]).count();
+        }
+        sRemoteLastUpdate[playerId] = now;
+        sRemoteHasUpdate[playerId] = true;
+
+        if (!std::isfinite(distanceSquared) || distanceSquared > 40000.0F ||
+            !std::isfinite(elapsedSeconds) || elapsedSeconds <= 0.0F || elapsedSeconds > 0.25F) {
             actor->world.pos.x = target.x;
             actor->world.pos.y = target.y;
             actor->world.pos.z = target.z;
         } else {
-            constexpr float kRemoteInterpolation = 0.35F;
-            actor->world.pos.x += dx * kRemoteInterpolation;
-            actor->world.pos.y += dy * kRemoteInterpolation;
-            actor->world.pos.z += dz * kRemoteInterpolation;
+            // Exponential smoothing keeps remote movement responsive at both
+            // low and high frame rates. A long pause snaps to the newest state.
+            constexpr float kRemoteSmoothingRate = 25.0F;
+            const float interpolation = 1.0F - std::exp(-kRemoteSmoothingRate * elapsedSeconds);
+            actor->world.pos.x += dx * interpolation;
+            actor->world.pos.y += dy * interpolation;
+            actor->world.pos.z += dz * interpolation;
         }
 
         const float remoteYaw = std::atan2(context->player.facingX, context->player.facingZ);
