@@ -83,6 +83,7 @@ struct CharacterPartMeshFragment {
     std::string sourceModelName{};
     std::string sourceSkeletonPath{};
     CharacterAttachmentPoint targetAttachment = CharacterAttachmentPoint::Head;
+    bool replaceTargetLimb = true;
     CharacterBounds sourceBounds{};
     CharacterBounds targetBounds{};
     // Concrete OTR mesh paths are retained so the Shipwright adapter can load
@@ -113,6 +114,7 @@ struct ResolvedCharacterMesh {
     std::uint16_t partId = kNoCharacterPart;
     CharacterPartSlot slot = CharacterPartSlot::Head;
     CharacterAttachmentPoint targetAttachment = CharacterAttachmentPoint::Head;
+    bool replaceTargetLimb = true;
     std::string sourceModelName{};
     std::string sourceSkeletonPath{};
     std::uint16_t sourceLimbIndex = 0U;
