@@ -77,6 +77,80 @@ void PlayerContextRegistry::Sync(const LocalSession& session, const PlayerInputA
     }
 }
 
+void PlayerContextRegistry::SyncRemote(const OnlineSession& onlineSession, int outputWidth, int outputHeight,
+                                       TwoPlayerLayout twoPlayerLayout, DisplayMode displayMode) {
+    for (std::uint8_t playerId = 0; playerId < kMaxLocalPlayers; ++playerId) {
+        PlayerContext& context = mContexts[playerId];
+        if (context.active && !context.remote) {
+            continue;
+        }
+
+        const RemotePlayer* remote = onlineSession.GetRemotePlayer(playerId);
+        if (remote == nullptr || !remote->hasSnapshot) {
+            if (context.remote) {
+                context = {};
+                context.playerId = playerId;
+            }
+            continue;
+        }
+
+        if (!context.active || !context.remote) {
+            context = {};
+        }
+        context.active = true;
+        context.remote = true;
+        context.remoteSceneId = remote->sceneId;
+        context.remoteRoomId = remote->roomId;
+        context.playerId = playerId;
+        context.controllerPort = 0xFFU;
+        context.input = {};
+        context.input.playerId = playerId;
+        context.player = remote->player;
+    }
+
+    mActiveCount = 0;
+    mGlobalActionOwner.reset();
+    for (const PlayerContext& context : mContexts) {
+        if (!context.active) {
+            continue;
+        }
+        ++mActiveCount;
+        if (!context.remote &&
+            (!mGlobalActionOwner.has_value() || context.playerId < *mGlobalActionOwner)) {
+            mGlobalActionOwner = context.playerId;
+        }
+    }
+
+    if (outputWidth > 0 && outputHeight > 0) {
+        mLastValidFullViewport = {0, 0, outputWidth, outputHeight};
+    }
+    if (mActiveCount == 0) {
+        return;
+    }
+    if (displayMode == DisplayMode::SingleScreen) {
+        if (mLastValidFullViewport.width > 0 && mLastValidFullViewport.height > 0) {
+            for (PlayerContext& context : mContexts) {
+                if (context.active) {
+                    context.viewport = mLastValidFullViewport;
+                }
+            }
+        }
+        return;
+    }
+    if (outputWidth <= 0 || outputHeight <= 0) {
+        return;
+    }
+
+    const std::vector<Viewport> viewports =
+        ComputeViewports(outputWidth, outputHeight, mActiveCount, twoPlayerLayout);
+    std::size_t viewportIndex = 0;
+    for (PlayerContext& context : mContexts) {
+        if (context.active) {
+            context.viewport = viewports[viewportIndex++];
+        }
+    }
+}
+
 void PlayerContextRegistry::UpdateCameras(float deltaSeconds, const CameraRigSettings& settings) {
     for (PlayerContext& context : mContexts) {
         if (!context.active) {
