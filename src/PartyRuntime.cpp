@@ -1,7 +1,10 @@
 #include "party/PartyRuntime.hpp"
+#include "party/PartyInteraction.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
+#include <vector>
 
 namespace party {
 namespace {
@@ -10,6 +13,84 @@ constexpr float kSharedCameraHeightOffset = 40.0F;
 constexpr float kSharedCameraBaseDistance = 260.0F;
 constexpr float kSharedCameraDistanceScale = 1.65F;
 constexpr float kSharedCameraMaximumDistance = 1800.0F;
+
+// Values are expressed in OoT world units. Toss speeds are world-units/second;
+// the Shipwright actor adapter converts them to the engine's per-frame values.
+constexpr InteractionRules kRuntimeInteractionRules{
+    80.0F,  // grab range
+    40.0F,  // carry height
+    300.0F, // horizontal toss speed
+    240.0F, // vertical toss impulse
+    600.0F, // reserved for standalone interaction simulation
+    0.0F,   // reserved for standalone interaction simulation
+};
+
+void ProcessPartyInteractions(PlayerContextRegistry& contexts) {
+    std::vector<PlayerState> players;
+    players.reserve(kMaxLocalPlayers);
+
+    for (std::uint8_t playerId = 0; playerId < kMaxLocalPlayers; ++playerId) {
+        const PlayerContext* context = contexts.Get(playerId);
+        if (context != nullptr) {
+            players.push_back(context->player);
+        }
+    }
+
+    SanitizeInteractions(players);
+
+    const float maximumRangeSquared =
+        kRuntimeInteractionRules.grabRange * kRuntimeInteractionRules.grabRange;
+
+    for (PlayerState& carrier : players) {
+        const PlayerContext* context = contexts.Get(carrier.id);
+        if (context == nullptr || !context->input.active) {
+            continue;
+        }
+
+        if (context->input.tossPressed) {
+            TossCarried(players, carrier.id, kRuntimeInteractionRules);
+        }
+
+        if (!context->input.grabPressed || carrier.motion != PlayerMotion::Free ||
+            carrier.carrying.has_value()) {
+            continue;
+        }
+
+        std::uint8_t nearestPlayerId = 0xFFU;
+        float nearestDistanceSquared = maximumRangeSquared;
+
+        for (const PlayerState& candidate : players) {
+            // Slot 0 is the real Shipwright Link. It may carry secondary avatars,
+            // but is not moved by the auxiliary actor system or selected as a target.
+            if (candidate.id == 0U || candidate.id == carrier.id ||
+                candidate.motion != PlayerMotion::Free || candidate.carrying.has_value() ||
+                candidate.carriedBy.has_value()) {
+                continue;
+            }
+
+            const float dx = candidate.position.x - carrier.position.x;
+            const float dz = candidate.position.z - carrier.position.z;
+            const float distanceSquared = dx * dx + dz * dz;
+            if (std::isfinite(distanceSquared) && distanceSquared < nearestDistanceSquared) {
+                nearestDistanceSquared = distanceSquared;
+                nearestPlayerId = candidate.id;
+            }
+        }
+
+        if (nearestPlayerId != 0xFFU) {
+            TryGrab(players, carrier.id, nearestPlayerId, kRuntimeInteractionRules);
+        }
+    }
+
+    SanitizeInteractions(players);
+    UpdateCarriedPlayers(players, kRuntimeInteractionRules.carryOffsetY);
+
+    for (const PlayerState& player : players) {
+        if (PlayerContext* context = contexts.Get(player.id)) {
+            context->player = player;
+        }
+    }
+}
 
 } // namespace
 
@@ -25,6 +106,7 @@ PartyFrameResult PartyRuntime::TickPads(ControllerPadArray pads, int outputWidth
         mLastValidFullViewport = {0, 0, outputWidth, outputHeight};
     }
     mContexts.Sync(mSession, result.playerInputs, outputWidth, outputHeight, twoPlayerLayout, mDisplayMode);
+    ProcessPartyInteractions(mContexts);
 
     mContexts.UpdateCameras(deltaSeconds, cameraSettings);
     if (mDisplayMode == DisplayMode::SingleScreen && mContexts.GetActiveCount() > 0) {
