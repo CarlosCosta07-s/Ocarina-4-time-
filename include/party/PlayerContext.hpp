@@ -33,7 +33,8 @@ struct PlayerContext {
 class PlayerContextRegistry {
   public:
     void Sync(const LocalSession& session, const PlayerInputArray& inputs, int outputWidth,
-              int outputHeight, TwoPlayerLayout twoPlayerLayout = TwoPlayerLayout::SideBySide);
+              int outputHeight, TwoPlayerLayout twoPlayerLayout = TwoPlayerLayout::SideBySide,
+              DisplayMode displayMode = DisplayMode::SplitScreen);
     void UpdateCameras(float deltaSeconds, const CameraRigSettings& settings = {});
 
     bool BindActor(std::uint8_t playerId, std::uintptr_t actorToken);
@@ -51,6 +52,7 @@ class PlayerContextRegistry {
 
   private:
     std::array<PlayerContext, kMaxLocalPlayers> mContexts{};
+    Viewport mLastValidFullViewport{};
     std::uint8_t mActiveCount = 0;
     std::optional<std::uint8_t> mGlobalActionOwner{};
 };
@@ -63,8 +65,6 @@ struct CameraPose {
     float distance = 260.0F;
 };
 
-// Converts the independent camera rig into a world-space position/target pair.
-// The game renderer must still apply this pose to a real Shipwright Camera.
 CameraPose BuildCameraPose(const CameraRig& rig, float distance = 260.0F);
 
 } // namespace party
