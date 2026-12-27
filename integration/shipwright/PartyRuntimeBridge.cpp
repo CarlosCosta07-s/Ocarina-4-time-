@@ -326,7 +326,10 @@ void UpdateOnlineRelay() {
                     break;
                 }
             }
-        } else if (type == "O4T_PLAYER_STATE" && gPlayState != nullptr) {
+        } else if (type == "PLAYER_UPDATE" && gPlayState != nullptr) {
+            // Anchor routes PLAYER_UPDATE packets to targetClientId. Ocarina 4
+            // Time uses the native packet type so the public relay forwards the
+            // snapshots instead of silently ignoring a custom packet type.
             const std::uint32_t peerId = packet.value("clientId", 0U);
             std::uint8_t playerId = 0xFFU;
             for (std::uint8_t i = 1U; i < party::kMaxLocalPlayers; ++i) {
@@ -344,23 +347,28 @@ void UpdateOnlineRelay() {
             snapshot.playerId = playerId;
 
             int motion = -1;
-            if (!ReadJsonInteger(packet.value("sequence", nlohmann::json{}), snapshot.sequence) ||
-                !ReadJsonInteger(packet.value("sceneId", nlohmann::json{}), snapshot.sceneId) ||
-                !ReadJsonInteger(packet.value("roomId", nlohmann::json{}), snapshot.roomId) ||
+            if (!ReadJsonInteger(packet.value("o4tSequence", nlohmann::json{}), snapshot.sequence) ||
+                !ReadJsonInteger(packet.value("sceneNum", nlohmann::json{}), snapshot.sceneId) ||
+                !ReadJsonInteger(packet.value("o4tRoomId", nlohmann::json{}), snapshot.roomId) ||
                 !ReadJsonInteger(packet.value("entranceIndex", nlohmann::json{}), snapshot.entranceIndex) ||
-                !ReadJsonInteger(packet.value("motion", nlohmann::json{}), motion) ||
+                !ReadJsonInteger(packet.value("o4tMotion", nlohmann::json{}), motion) ||
                 motion != static_cast<int>(party::PlayerMotion::Free)) {
                 continue;
             }
 
-            const auto position = packet.find("position");
-            const auto velocity = packet.find("velocity");
-            const auto facing = packet.find("facing");
-            if (position == packet.end() || velocity == packet.end() || facing == packet.end() ||
-                !position->is_object() || !velocity->is_object() || !facing->is_object() ||
-                !ReadJsonFloat(*position, "x", snapshot.player.position.x) ||
-                !ReadJsonFloat(*position, "y", snapshot.player.position.y) ||
-                !ReadJsonFloat(*position, "z", snapshot.player.position.z) ||
+            const auto posRot = packet.find("posRot");
+            if (posRot == packet.end() || !posRot->is_object() ||
+                !posRot->contains("pos") || !posRot->contains("rot") ||
+                !(*posRot)["pos"].is_object() || !(*posRot)["rot"].is_object()) {
+                continue;
+            }
+            const auto velocity = packet.find("o4tVelocity");
+            const auto facing = packet.find("o4tFacing");
+            if (velocity == packet.end() || facing == packet.end() ||
+                !velocity->is_object() || !facing->is_object() ||
+                !ReadJsonFloat((*posRot)["pos"], "x", snapshot.player.position.x) ||
+                !ReadJsonFloat((*posRot)["pos"], "y", snapshot.player.position.y) ||
+                !ReadJsonFloat((*posRot)["pos"], "z", snapshot.player.position.z) ||
                 !ReadJsonFloat(*velocity, "x", snapshot.player.velocity.x) ||
                 !ReadJsonFloat(*velocity, "y", snapshot.player.velocity.y) ||
                 !ReadJsonFloat(*velocity, "z", snapshot.player.velocity.z) ||
@@ -413,6 +421,14 @@ void SendLocalOnlineState() {
         return;
     }
 
+    bool hasRecipient = false;
+    for (std::uint8_t playerId = 1U; playerId < party::kMaxLocalPlayers; ++playerId) {
+        hasRecipient = hasRecipient || sRemotePeerIds[playerId] != 0U;
+    }
+    if (!hasRecipient) {
+        return;
+    }
+
     const float yaw = static_cast<float>(player->actor.shape.rot.y) *
                       (3.14159265358979323846F / 32768.0F);
     const float facingX = std::sin(yaw);
@@ -420,25 +436,31 @@ void SendLocalOnlineState() {
     const float speed = player->actor.speedXZ;
 
     nlohmann::json packet;
-    packet["type"] = "O4T_PLAYER_STATE";
-    packet["playerId"] = 0;
-    packet["sequence"] = ++sLocalSnapshotSequence;
-    packet["sceneId"] = gPlayState->sceneNum;
-    packet["roomId"] = gPlayState->roomCtx.curRoom.num;
+    packet["type"] = "PLAYER_UPDATE";
+    packet["sceneNum"] = gPlayState->sceneNum;
     packet["entranceIndex"] = gSaveContext.entranceIndex;
-    packet["position"] = {
-        {"x", player->actor.world.pos.x},
-        {"y", player->actor.world.pos.y},
-        {"z", player->actor.world.pos.z},
+    packet["linkAge"] = gSaveContext.linkAge;
+    packet["posRot"] = {
+        {"pos", {
+            {"x", player->actor.world.pos.x},
+            {"y", player->actor.world.pos.y},
+            {"z", player->actor.world.pos.z},
+        }},
+        {"rot", {
+            {"x", player->actor.shape.rot.x},
+            {"y", player->actor.shape.rot.y},
+            {"z", player->actor.shape.rot.z},
+        }},
     };
-    packet["velocity"] = {
+    packet["o4tRoomId"] = gPlayState->roomCtx.curRoom.num;
+    packet["o4tSequence"] = ++sLocalSnapshotSequence;
+    packet["o4tMotion"] = static_cast<std::uint8_t>(party::PlayerMotion::Free);
+    packet["o4tVelocity"] = {
         {"x", facingX * speed},
         {"y", player->actor.velocity.y},
         {"z", facingZ * speed},
     };
-    packet["facing"] = {{"x", facingX}, {"z", facingZ}};
-    packet["motion"] = static_cast<std::uint8_t>(party::PlayerMotion::Free);
-    packet["linkAge"] = gSaveContext.linkAge;
+    packet["o4tFacing"] = {{"x", facingX}, {"z", facingZ}};
 
     std::array<int, party::kRemoteSkeletonLimbCount * 3U> jointTable{};
     for (std::size_t i = 0; i < party::kRemoteSkeletonLimbCount; ++i) {
@@ -467,7 +489,17 @@ void SendLocalOnlineState() {
     packet["modelGroup"] = player->modelGroup;
     packet["unk_862"] = player->unk_862;
     packet["unk_85C"] = player->unk_85C;
-    sOnlineRelay.SendPacket(std::move(packet));
+
+    // Anchor's native player-update route is one-to-one: send an individual
+    // packet to each peer in the Ocarina 4 Time roster.
+    for (std::uint8_t playerId = 1U; playerId < party::kMaxLocalPlayers; ++playerId) {
+        const std::uint32_t peerId = sRemotePeerIds[playerId];
+        if (peerId == 0U) {
+            continue;
+        }
+        packet["targetClientId"] = peerId;
+        sOnlineRelay.SendPacket(packet);
+    }
 }
 
 void ResetAndRemoveAvatars() {
