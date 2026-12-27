@@ -147,7 +147,24 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
         ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f), "Anchor: %s", serverMessage.c_str());
     }
 
-    ImGui::TextWrapped("Online sessions currently support one Link per game instance and up to four peers per room. The online adapter, scene transitions, remote interactions and camera presentation are not yet validated between real game clients.");
+    if (onlineEnabled && IsOnlineReady() && !IsOnlineCapacityRejected()) {
+        ImGui::Spacing();
+        ImGui::SeparatorText("Participants");
+        for (std::uint8_t playerId = 0U; playerId < 4U; ++playerId) {
+            const std::uint32_t peerId = GetOnlinePlayerPeerId(playerId);
+            if (peerId == 0U) {
+                continue;
+            }
+            const std::string participantName = GetOnlinePlayerName(playerId);
+            const char* localLabel = playerId == 0U ? " (you)" : "";
+            ImGui::BulletText("Player %u%s: %s  [ID: %u]",
+                              static_cast<unsigned>(playerId) + 1U, localLabel,
+                              participantName.empty() ? "Unknown" : participantName.c_str(),
+                              static_cast<unsigned>(peerId));
+        }
+    }
+
+    ImGui::TextWrapped("Online sessions currently support one Link per game instance and up to four peers per room. The participant list shows the active roster. Scene transitions, remote interactions and camera presentation are not yet validated between real game clients.");
 }
 
 void RegisterOcarina4TimeMenu() {
