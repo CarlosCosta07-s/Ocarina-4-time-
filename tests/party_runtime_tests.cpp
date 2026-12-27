@@ -26,10 +26,10 @@ int main() {
     PartyRuntime runtime;
     MockShipwrightControlDeck deck;
     deck.connectedPorts = 0x03U;
-    deck.pads[0].button = 0x5000U; // Start + attack.
+    deck.pads[0].button = 0x5000U;
     deck.pads[0].stick_x = 127;
     deck.pads[0].right_stick_x = 80;
-    deck.pads[1].button = 0x1000U; // Start only.
+    deck.pads[1].button = 0x1000U;
     deck.pads[1].stick_y = -127;
 
     const PartyFrameResult joined = runtime.Tick(deck, 1920, 1080, 1.0F / 60.0F);
@@ -57,6 +57,37 @@ int main() {
     assert(context0->viewport.width == 960 && context1->viewport.width == 960);
     assert(context0->camera.initialized && context1->camera.initialized);
     assert(std::fabs(context0->camera.yaw - context1->camera.yaw) > 0.001F);
+
+    runtime.GetContexts().Get(0U)->player.position = {-120.0F, 0.0F, 0.0F};
+    runtime.GetContexts().Get(1U)->player.position = {120.0F, 0.0F, 0.0F};
+    runtime.SetDisplayMode(DisplayMode::SingleScreen);
+    assert(runtime.GetDisplayMode() == DisplayMode::SingleScreen);
+    const PartyFrameResult shared = runtime.Tick(deck, 1920, 1080, 1.0F / 60.0F);
+    assert(shared.displayMode == DisplayMode::SingleScreen);
+    assert(shared.sharedCameraActive);
+    assert(shared.sharedViewport.x == 0 && shared.sharedViewport.y == 0);
+    assert(shared.sharedViewport.width == 1920 && shared.sharedViewport.height == 1080);
+    assert(shared.sharedCameraPose.distance > 260.0F);
+    assert(runtime.GetContexts().Get(0U)->viewport.width == 1920);
+    assert(runtime.GetContexts().Get(1U)->viewport.width == 1920);
+    assert(runtime.GetContexts().Get(0U)->viewport.height == 1080);
+    assert(runtime.GetContexts().Get(1U)->viewport.height == 1080);
+    assert(runtime.GetContexts().Get(0U)->input.controllerPort == 0U);
+    assert(runtime.GetContexts().Get(1U)->input.controllerPort == 1U);
+
+    const PartyFrameResult sharedMinimized = runtime.Tick(deck, 0, 0, 1.0F / 60.0F);
+    assert(sharedMinimized.sharedCameraActive);
+    assert(sharedMinimized.sharedViewport.width == 1920);
+    assert(sharedMinimized.sharedViewport.height == 1080);
+    assert(runtime.GetContexts().Get(0U)->viewport.width == 1920);
+    assert(runtime.GetContexts().Get(1U)->viewport.width == 1920);
+
+    runtime.SetDisplayMode(DisplayMode::SplitScreen);
+    const PartyFrameResult splitAgain = runtime.Tick(deck, 1920, 1080, 1.0F / 60.0F);
+    assert(splitAgain.displayMode == DisplayMode::SplitScreen);
+    assert(!splitAgain.sharedCameraActive);
+    assert(runtime.GetContexts().Get(0U)->viewport.width == 960);
+    assert(runtime.GetContexts().Get(1U)->viewport.width == 960);
 
     const PartyFrameResult held = runtime.Tick(deck, 1920, 1080, 1.0F / 60.0F);
     assert(held.activePlayers == 2U);
