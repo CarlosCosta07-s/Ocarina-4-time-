@@ -1,5 +1,7 @@
 #pragma once
 
+#include "party/CharacterMeshBounds.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -34,6 +36,8 @@ struct CharacterAssetLimb {
     std::int16_t jointX = 0;
     std::int16_t jointY = 0;
     std::int16_t jointZ = 0;
+    party::CharacterMeshBounds vertexBounds{};
+    bool vertexBoundsComplete = false;
 };
 
 struct CharacterAssetStaticMesh {
@@ -43,6 +47,8 @@ struct CharacterAssetStaticMesh {
     std::size_t instructionCount = 0U;
     bool isCustomAsset = false;
     bool referencedBySkeleton = false;
+    party::CharacterMeshBounds vertexBounds{};
+    bool vertexBoundsComplete = false;
 };
 
 struct CharacterAssetSkeleton {
@@ -59,6 +65,7 @@ struct CharacterAssetSkeleton {
 struct CharacterAssetScanResult {
     bool scanned = false;
     bool truncated = false;
+    bool boundsBudgetExhausted = false;
     std::size_t examinedResourceCount = 0U;
     std::size_t rejectedSkeletonCount = 0U;
     std::vector<CharacterAssetSkeleton> skeletons{};
