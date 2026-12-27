@@ -512,6 +512,11 @@ void TickPartyRuntime() {
 
 void RegisterHooks() {
     COND_HOOK(OnGameFrameUpdate, true, []() { TickPartyRuntime(); });
+    COND_HOOK(OnPlayerUpdate, true, []() {
+        if (sWasEnabled && CVarGetInteger(CVAR_PARTY_ENABLED, 0) != 0) {
+            CoopAvatarActor_UpdateMainPlayerInteraction(gPlayState, sPartyRuntime);
+        }
+    });
 }
 
 } // namespace
