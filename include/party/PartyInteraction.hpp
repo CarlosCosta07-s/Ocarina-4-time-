@@ -26,4 +26,10 @@ bool TossCarried(std::vector<PlayerState>& players, std::uint8_t carrierId,
 void UpdateInteractions(std::vector<PlayerState>& players, float deltaSeconds,
                         const InteractionRules& rules = {});
 
+// Removes dangling carry links after a player disconnects or a target is removed.
+void SanitizeInteractions(std::vector<PlayerState>& players);
+
+// Keeps carried players attached to their carrier without simulating world physics.
+void UpdateCarriedPlayers(std::vector<PlayerState>& players, float carryOffsetY);
+
 } // namespace party
