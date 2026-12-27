@@ -14,6 +14,7 @@
 #include <memory>
 #include <string>
 #include <utility>
+#include <unordered_set>
 
 namespace Ocarina4Time {
 namespace {
@@ -328,35 +329,52 @@ void ScanCharacterAssetLibrary() {
     resourcePaths.erase(std::unique(resourcePaths.begin(), resourcePaths.end()), resourcePaths.end());
     scan.examinedResourceCount = resourcePaths.size();
 
+    // First pass: discover skeletons and collect the display-list resources
+    // already referenced by their limbs.
+    std::unordered_set<std::string> skeletonDisplayLists{};
     for (const std::string& path : resourcePaths) {
-        if (IsLikelySkeletonPath(path)) {
-            if (scan.skeletons.size() >= kMaximumSkeletonCandidates) {
-                scan.truncated = true;
-            } else {
-                CharacterAssetSkeleton skeleton{};
-                if (!TryReadSkeleton(path, skeleton)) {
-                    ++scan.rejectedSkeletonCount;
-                } else {
-                    scan.skeletons.push_back(std::move(skeleton));
-                }
-            }
+        if (!IsLikelySkeletonPath(path)) {
+            continue;
         }
 
-        if (IsLikelyStaticDisplayListPath(path)) {
-            if (scan.staticMeshes.size() >= kMaximumStaticMeshCandidates) {
-                scan.truncated = true;
-            } else {
-                CharacterAssetStaticMesh staticMesh{};
-                if (TryReadStaticDisplayList(path, staticMesh)) {
-                    scan.staticMeshes.push_back(std::move(staticMesh));
-                }
-            }
+        if (scan.skeletons.size() >= kMaximumSkeletonCandidates) {
+            scan.truncated = true;
+            continue;
         }
 
-        if (scan.skeletons.size() >= kMaximumSkeletonCandidates &&
-            scan.staticMeshes.size() >= kMaximumStaticMeshCandidates) {
+        CharacterAssetSkeleton skeleton{};
+        if (!TryReadSkeleton(path, skeleton)) {
+            ++scan.rejectedSkeletonCount;
+            continue;
+        }
+
+        for (const CharacterAssetLimb& limb : skeleton.limbs) {
+            if (!limb.primaryDisplayListPath.empty()) {
+                skeletonDisplayLists.insert(NormalizeResourcePath(limb.primaryDisplayListPath.c_str()));
+            }
+            if (!limb.secondaryDisplayListPath.empty()) {
+                skeletonDisplayLists.insert(NormalizeResourcePath(limb.secondaryDisplayListPath.c_str()));
+            }
+        }
+        scan.skeletons.push_back(std::move(skeleton));
+    }
+
+    // Second pass: list static display lists and show whether they are already
+    // linked to an articulated skeleton or are only loose object resources.
+    for (const std::string& path : resourcePaths) {
+        if (!IsLikelyStaticDisplayListPath(path)) {
+            continue;
+        }
+
+        if (scan.staticMeshes.size() >= kMaximumStaticMeshCandidates) {
             scan.truncated = true;
             break;
+        }
+
+        CharacterAssetStaticMesh staticMesh{};
+        if (TryReadStaticDisplayList(path, staticMesh)) {
+            staticMesh.referencedBySkeleton = skeletonDisplayLists.find(path) != skeletonDisplayLists.end();
+            scan.staticMeshes.push_back(std::move(staticMesh));
         }
     }
 
