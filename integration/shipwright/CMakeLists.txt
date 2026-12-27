@@ -34,8 +34,10 @@ target_sources(soh PRIVATE
     # Shipwright engine adapters
     "${CMAKE_CURRENT_LIST_DIR}/CoopAvatarActor.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/PartyRuntimeBridge.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/OnlineRelayClient.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/CoopAvatarActor.hpp"
     "${CMAKE_CURRENT_LIST_DIR}/PartyRuntimeBridge.hpp"
+    "${CMAKE_CURRENT_LIST_DIR}/OnlineRelayClient.hpp"
 )
 
 message(STATUS "Ocarina 4 Time sources attached to target 'soh'")
