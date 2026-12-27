@@ -193,7 +193,7 @@ void DrawCharacterModelExplorer() {
             "limbs need their own deformation or hierarchy adapter.");
     }
 
-    ImGui::SeparatorText("Static meshes without a skeleton");
+    ImGui::SeparatorText("Display-list resources (unclassified)");
     if (scan.staticMeshes.empty()) {
         ImGui::TextDisabled("No static display-list resources found.");
     } else {
@@ -227,8 +227,9 @@ void DrawCharacterModelExplorer() {
         ImGui::Text("Custom asset: %s", mesh.isCustomAsset ? "yes" : "no");
         ImGui::TextWrapped("Resource: %s", mesh.resourcePath.c_str());
         ImGui::TextWrapped(
-            "Static display lists do not carry a character rig. They can be considered for rigid accessories or "
-            "armor fragments only after their geometry bounds, orientation and attachment point are calibrated.");
+            "A display list may belong to a skeleton, scenery object or visual effect; finding it does not prove it is "
+            "a character part. Consider it for rigid accessories or armor only after its geometry, bounds, orientation "
+            "and attachment point have been inspected and calibrated.");
     }
 }
 
