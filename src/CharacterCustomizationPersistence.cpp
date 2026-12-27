@@ -1,5 +1,6 @@
 #include "party/CharacterCustomizationPersistence.hpp"
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cmath>
@@ -388,7 +389,7 @@ bool DeserializeCharacterCustomizationSaveData(const std::string& input,
     std::size_t totalFragments = 0U;
     CharacterPartDefinition currentPart{};
 
-    const auto finishCurrentPart = [&]() mutable -> bool {
+    auto finishCurrentPart = [&]() -> bool {
         if (!hasCurrentPart) {
             return true;
         }
@@ -453,7 +454,7 @@ bool DeserializeCharacterCustomizationSaveData(const std::string& input,
             }
             currentPart.meshes.push_back(std::move(parsed));
         } else if (fields[0] == "APPEARANCE") {
-            if (fields.size() != 2U + kCharacterPartSlotCount ||
+            if (fields.size() != 3U + kCharacterPartSlotCount ||
                 !finishCurrentPart()) {
                 return false;
             }

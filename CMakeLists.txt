@@ -17,6 +17,7 @@ add_library(ocarina_4_time_core
     src/PlayerMovement.cpp
     src/ShipwrightMovementAdapter.cpp
     src/CharacterCustomization.cpp
+    src/CharacterCustomizationPersistence.cpp
 )
 target_include_directories(ocarina_4_time_core PUBLIC include)
 

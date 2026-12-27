@@ -31,6 +31,7 @@ target_sources(soh PRIVATE
     "${OCARINA_4_TIME_ROOT}/src/PlayerMovement.cpp"
     "${OCARINA_4_TIME_ROOT}/src/ShipwrightMovementAdapter.cpp"
     "${OCARINA_4_TIME_ROOT}/src/CharacterCustomization.cpp"
+    "${OCARINA_4_TIME_ROOT}/src/CharacterCustomizationPersistence.cpp"
 
     # Shipwright engine adapters
     "${CMAKE_CURRENT_LIST_DIR}/CoopAvatarActor.cpp"
