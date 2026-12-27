@@ -20,7 +20,7 @@ O `play->playerInit` do Shipwright inicializa o esqueleto com a animação-base 
 
 ## Agarrar, carregar e arremessar
 
-O `PartyRuntime` agora consome `grabPressed` e `tossPressed` de cada porta. Ao agarrar, escolhe o jogador secundário elegível mais próximo dentro do alcance configurado. O estado é guardado nos contextos: o portador mantém `carrying`, enquanto o passageiro usa `PlayerMotion::Carried` e `carriedBy`. A posição de transporte acompanha o portador com deslocamento vertical e frontal.
+O `PartyRuntime` agora consome `grabPressed` e `tossPressed` de cada porta. Ao agarrar, escolhe o jogador secundário elegível mais próximo dentro do alcance horizontal de 80 unidades e com diferença vertical máxima de 64 unidades, para não permitir agarrões entre pisos diferentes. O estado é guardado nos contextos: o portador mantém `carrying`, enquanto o passageiro usa `PlayerMotion::Carried` e `carriedBy`. A posição de transporte acompanha o portador com deslocamento vertical e frontal. Alcance, altura e impulsos passam por validação numérica; valores não finitos são rejeitados para evitar corromper o estado de jogo.
 
 O arremesso gera um impulso horizontal na direção para a qual o portador está virado e um impulso vertical. O adaptador converte esses valores para a escala por frame usada pelo ator do Shipwright; depois disso, `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo` resolvem o movimento e a colisão. Ao detectar o chão, o estado volta a `Free`. O núcleo não usa seu simulador simplificado de piso para substituir colisões do cenário.
 
