@@ -21,11 +21,11 @@ Cada fragmento registra o caminho do esqueleto de origem, o índice do membro de
 
 ## Explorador de modelos 3D
 
-O menu agora inclui `3D model asset explorer`. A varredura é manual para não causar uma pausa inesperada na inicialização. O scanner enumera `objects/*` através de `ResourceMgr_ListFiles`, filtra os caminhos que seguem a convenção `g<Name>Skel` e confirma o tipo de recurso `SOH_Skeleton` antes de abrir os membros.
+O menu agora inclui `3D model asset explorer`. A varredura é manual para não causar uma pausa inesperada na inicialização. O scanner enumera `objects/*` através de `ResourceMgr_ListFiles`, filtra os caminhos que seguem a convenção `g<Name>Skel` e confirma o tipo de recurso `SOH_Skeleton` antes de abrir os membros. Também registra recursos `Fast::ResourceType::DisplayList` cujos nomes terminam em `DL` ou `DList`, incluindo a pasta de objeto, número de comandos e marcação de asset customizado.
 
 Para cada esqueleto aceito, o resultado registra caminho do recurso, tipo de rig (Normal/Flex/Curve), número de membros, e para cada membro o índice usado pelos callbacks de desenho (base zero + 1), tipo (Standard/LOD/Skin/Curve), posição de articulação e caminhos das display lists principal/secundária. Só membros Standard e LOD com display list são oferecidos como doadores rígidos imediatos. Membros Curve e Skinned são listados como geometria especial porque exigem processamento de hierarquia/deformação por vértices.
 
-**Limites:** a lista não é um catálogo visual de todos os objetos 3D, não extrai thumbnails nem bounds de vértices e não instancia peças no personagem. Assets que não seguem a convenção de nome podem não aparecer. Os caminhos encontrados servem de base para o próximo adaptador de geometria; a seleção de uma peça ainda não altera o modelo de Link.
+**Limites:** a lista não é um catálogo visual de todos os objetos 3D, não extrai thumbnails nem bounds de vértices e não instancia peças no personagem. Uma display list avulsa pode pertencer a um esqueleto, cenário ou efeito; a descoberta não a classifica automaticamente como parte de corpo. Assets que não seguem as convenções de nome podem não aparecer. Os caminhos encontrados servem de base para o próximo adaptador de geometria; a seleção de uma peça ainda não altera o modelo de Link.
 
 ## Estado da integração 0.12.1
 
