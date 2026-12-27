@@ -11,6 +11,14 @@ O painel possui uma seção `Character customization` com um seletor independent
 
 A aplicação é limitada ao ciclo de renderização: `OnPlayDrawBegin` salva temporariamente o campo visual `Player::currentTunic` e aplica o estilo selecionado antes do desenho; `OnPlayDrawEnd` restaura o valor original. `OnPlayDestroy` limpa os ponteiros temporários durante a troca/saída de cena. Dessa forma, o customizador não altera o inventário, o equipamento salvo nem as regras de proteção do jogo. Os slots 2–4 só têm efeito quando seus avatares locais existem. No online, o snapshot transmite a escolha visual do Link local para que os demais clientes usem a mesma aparência.
 
+## Montagem modular de personagem
+
+O núcleo independente agora possui `CharacterPartCatalog` e `CharacterAppearance` em `include/party/CharacterCustomization.hpp`. O modelo-base continua sendo o esqueleto do Link; a aparência seleciona peças em 18 slots (cabeça, cabelo, rosto, capacete, torso, cintura, ombros, braços, mãos, pernas, pés e acessórios). Uma definição de peça pode conter vários fragmentos de malha provenientes de membros diferentes de um esqueleto doador.
+
+Cada fragmento registra o caminho do esqueleto de origem, o índice do membro de origem, o ponto de encaixe no rig do Link, bounds de origem/destino, âncoras e correção de rotação. `ComputeCharacterFitTransform` calcula escala uniforme sem distorcer as proporções e alinha as âncoras. As definições declaram compatibilidade com Link criança, adulto ou ambos. A montagem é validada antes de ser entregue ao adaptador para impedir IDs desconhecidos, slots incompatíveis e peças inadequadas à idade selecionada.
+
+**Estado real:** o catálogo, o validador e o cálculo de encaixe já existem no núcleo e têm testes automatizados. Ainda não há um catálogo preenchido com todos os modelos de Ocarina of Time, descoberta visual de peças, extração automática de bounds, editor no menu ou substituição de malhas durante o desenho de Link. Portanto, a montagem 3D completa ainda não está implementada. O próximo passo é o scanner de recursos e um adaptador de renderização que substitua membros do esqueleto sem perder a hierarquia e as animações originais.
+
 ## Estado da integração 0.12.1
 
 O núcleo C++17 já contém lobby, associação de controles, contextos de jogador, poses de câmera e seleção entre tela única ou tela dividida. A integração experimental com o engine agora está em `integration/shipwright` e possui quatro partes:
@@ -30,7 +38,7 @@ No `CMakeLists.txt` raiz do Shipwright, acrescente o subdiretório do repositór
 add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
 ```
 
-O caminho pode ser absoluto ou relativo ao diretório raiz do Shipwright, conforme a localização do repositório do mod. O `CMakeLists.txt` em `integration/shipwright` exige que o target `soh` já exista. Ele anexa dez arquivos `.cpp` do núcleo e quatro arquivos `.cpp` de integração (`CoopAvatarActor`, `PartyRuntimeBridge`, `PartyMenu` e `OnlineRelayClient`), além dos headers.
+O caminho pode ser absoluto ou relativo ao diretório raiz do Shipwright, conforme a localização do repositório do mod. O `CMakeLists.txt` em `integration/shipwright` exige que o target `soh` já exista. Ele anexa onze arquivos `.cpp` do núcleo e quatro arquivos `.cpp` de integração (`CoopAvatarActor`, `PartyRuntimeBridge`, `PartyMenu` e `OnlineRelayClient`), além dos headers.
 
 A configuração CMake desse manifesto foi verificada em um projeto de teste com um target `soh` simulado. Isso valida a estrutura e a relação de target, não substitui a configuração nem a compilação do fork real.
 
