@@ -36,7 +36,7 @@ void PlayerContextRegistry::Sync(const LocalSession& session, const PlayerInputA
 
     for (std::uint8_t playerId = 0; playerId < mContexts.size(); ++playerId) {
         const LocalPlayerSlot* slot = session.GetPlayer(playerId);
-        if (slot == nullptr) {
+        if (slot == nullptr && !mContexts[playerId].remote) {
             mContexts[playerId] = {};
             mContexts[playerId].playerId = playerId;
         }
