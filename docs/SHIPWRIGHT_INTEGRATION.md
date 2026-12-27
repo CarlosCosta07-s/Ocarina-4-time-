@@ -51,7 +51,7 @@ O Link real (jogador 0) e os avatares secundários podem ser portadores ou passa
 
 O ator auxiliar é uma primeira etapa visual/de movimento, não um segundo Link com gameplay completo. As seguintes partes continuam pendentes:
 
-- Transições entre idle, caminhada, corrida, salto e ações contextuais.
+- Transições de idle/caminhada/corrida foram adicionadas para avatares locais com morph curto; animações específicas de salto, queda, aterrissagem e ações contextuais continuam pendentes.
 - Inventário, equipamento, uso de itens, mira, lock-on e combate próprios.
 - Colisão física entre jogadores e interações PvP dentro do engine.
 - Câmeras reais independentes, viewports, scissor e composição do renderer.
