@@ -327,9 +327,9 @@ void UpdateOnlineRelay() {
                 }
             }
         } else if (type == "PLAYER_UPDATE" && gPlayState != nullptr) {
-            // Anchor routes PLAYER_UPDATE packets to targetClientId. Ocarina 4
-            // Time uses the native packet type so the public relay forwards the
-            // snapshots instead of silently ignoring a custom packet type.
+            // Anchor's native PLAYER_UPDATE path is exempt from client-version filtering
+            // and uses targetClientId routing. Keep this packet type so O4T peers
+            // can exchange the protocol-versioned fields without a custom handler.
             const std::uint32_t peerId = packet.value("clientId", 0U);
             std::uint8_t playerId = 0xFFU;
             for (std::uint8_t i = 1U; i < party::kMaxLocalPlayers; ++i) {
