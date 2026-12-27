@@ -82,6 +82,26 @@ int main() {
     assert(session.GetParticipantCount() == 1U);
     assert(!session.RemoveRemotePlayer(2U, 30U));
 
+    const OnlineRosterSelection firstFour = SelectOnlineRoster({400U, 200U, 300U, 200U}, 100U);
+    assert(firstFour.localPlayerAdmitted);
+    assert(firstFour.remotePeerIds.size() == 3U);
+    assert(firstFour.remotePeerIds[0] == 200U);
+    assert(firstFour.remotePeerIds[1] == 300U);
+    assert(firstFour.remotePeerIds[2] == 400U);
+
+    const OnlineRosterSelection laterClient = SelectOnlineRoster({100U, 200U, 300U, 400U}, 500U);
+    assert(!laterClient.localPlayerAdmitted);
+    assert(laterClient.remotePeerIds.empty());
+
+    const OnlineRosterSelection middleClient = SelectOnlineRoster({100U, 300U, 400U, 500U}, 200U);
+    assert(middleClient.localPlayerAdmitted);
+    assert(middleClient.remotePeerIds.size() == 3U);
+    assert(middleClient.remotePeerIds[0] == 100U);
+    assert(middleClient.remotePeerIds[1] == 300U);
+    assert(middleClient.remotePeerIds[2] == 400U);
+
+    assert(!SelectOnlineRoster({10U, 20U}, 0U).localPlayerAdmitted);
+
     assert(OnlineSession::IsSequenceNewer(0U, 0xFFFFFFFFU));
     assert(!OnlineSession::IsSequenceNewer(0xFFFFFFFFU, 0U));
 
