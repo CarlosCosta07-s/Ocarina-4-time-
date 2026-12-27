@@ -549,6 +549,10 @@ void TickPartyRuntime() {
     sPartyRuntime.SetDisplayMode(singleScreen ? party::DisplayMode::SingleScreen
                                                : party::DisplayMode::SplitScreen);
 
+    const bool onlineRequested =
+        CVarGetInteger(CVAR_PARTY_ONLINE_ENABLED, 0) != 0 &&
+        IsValidOnlineRoomCode(CVarGetString(CVAR_PARTY_ONLINE_ROOM_CODE, ""));
+    sPartyRuntime.SetOnlineControlsReserved(onlineRequested);
     UpdateOnlineRelay();
 
     // Publish world-space actor positions first; the runtime uses those positions
