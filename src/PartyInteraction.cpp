@@ -123,9 +123,9 @@ void UpdateCarriedPlayers(std::vector<PlayerState>& players, float carryOffsetY,
         }
 
         player.position = {
-            carrier->position.x,
-            carrier->position.y + safeOffset,
-            carrier->position.z,
+            carrier->position.x + carrier->facingX * safeOffsetForward,
+            carrier->position.y + safeOffsetY,
+            carrier->position.z + carrier->facingZ * safeOffsetForward,
         };
         player.velocity = {};
         player.facingX = carrier->facingX;
