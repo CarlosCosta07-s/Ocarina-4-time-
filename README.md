@@ -2,12 +2,12 @@
 
 Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
 
-> Estado atual: núcleo experimental 0.10.0. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. Foi adicionado um adaptador de movimento que converte o input de cada jogador em velocidade e orientação para a física nativa do Shipwright, além de um primeiro ator auxiliar baseado no caminho visual do Anchor DummyPlayer. O código de integração está em integration/shipwright e ainda precisa ser incluído e compilado dentro de um fork Shipwright; o projeto não é um mod carregável.
+> Estado atual: núcleo experimental 0.11.0. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge no hook `OnGameFrameUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável.
 
 ## Recursos do núcleo independente
 
 - Viewports para 1–4 jogadores, com layouts horizontal e vertical para dois jogadores.
-- Quatro slots locais, entrada por Start e saída por desconexão.
+- Quatro slots locais ligados às portas físicas: jogador 0 = porta 0; jogadores 1–3 entram com Start e saem ao desconectar.
 - Amostragem de quatro portas compatíveis com OSContPad e entradas individuais para cada jogador.
 - Adaptador `ShipwrightInputAdapter` para `LUS::ControlDeck::GetPads()` + `Ship::ControlDeck::GetControllerBits()`.
 - `PartyRuntime` para amostrar uma vez por frame, processar eventos do lobby, produzir os inputs individuais, sincronizar contextos e atualizar câmeras.
@@ -33,14 +33,14 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 | Ciclo por frame (entrada → lobby → contexto → câmera) | Implementado e testado no núcleo |
 | Seleção de tela única ou tela dividida via API do runtime | Implementada e testada no núcleo |
 | Câmera compartilhada com enquadramento dinâmico do grupo | Implementada e testada no núcleo |
-| Opção visual no menu de configurações do jogo | Pendente de integração no Shipwright |
+| Opções visuais no menu de configurações do jogo | Pendente; as CVars de ativação e modo de tela já existem no bridge |
 | Contextos independentes por jogador | Implementados e testados no núcleo |
 | Simulador de movimento independente por jogador | Implementado e testado como protótipo isolado; não conectado à física do jogo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
 | Poses independentes de câmera | Implementadas e testadas no núcleo |
 | Viewports 1–4 | Implementados e testados no núcleo |
-| Chamada de PartyRuntime no update do fork Shipwright | Pendente |
+| Hook de ciclo de frame do PartyRuntime | Código adicionado em `integration/shipwright/PartyRuntimeBridge.cpp`; ainda não compilado no fork |
 | Registro de um ator cooperativo independente pelo ActorDB | Implementado no código de integração, ainda sem build do fork | 
 | Ator auxiliar com armazenamento/modelo de Player e callbacks próprios | Código de integração experimental adicionado; não compilado no fork |
 | Movimento do ator auxiliar pela física/colisão do cenário | Callback implementado com `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`; não testado no jogo |
@@ -63,9 +63,13 @@ Os sete executáveis de teste mantêm as asserções ativas também em Release.
 
 ## Limite da integração
 
-O núcleo organiza dados para um personagem por jogador; o código de integração experimental agora contém o primeiro ator auxiliar com armazenamento visual de Player e callbacks próprios. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token de ator é apenas uma identidade opaca; não é dereferenciado nem possui o ator. O simulador de movimento 0.9.0 também é apenas uma base de teste e não substitui a física/colisão do jogo.
+O núcleo organiza dados para um personagem por jogador; o código de integração experimental agora contém o ator auxiliar e um bridge que lê controles, janela, CVars e atualiza o runtime no hook de frame. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token de ator é apenas uma identidade opaca; não é dereferenciado nem possui o ator. O simulador de movimento 0.9.0 também é apenas uma base de teste e não substitui a física/colisão do jogo. No modo cooperativo, a porta 0 é registrada automaticamente sem consumir Start (preservando o pause original); as portas 1–3 entram com Start e seus IDs não são compactados.
 
 Consulte docs/INPUT_PIPELINE.md, docs/PARTY_RUNTIME.md, docs/DISPLAY_MODES.md, docs/PLAYER_CONTEXTS.md, docs/PLAYER_MOVEMENT.md, docs/UPSTREAM_ARCHITECTURE.md, docs/COOP_AVATAR_ACTOR.md e docs/SHIPWRIGHT_INTEGRATION.md.
+
+## Ativação experimental no fork
+
+O bridge lê `gEnhancements.Ocarina4TimeEnabled` (padrão `0`, desligado) e `gEnhancements.Ocarina4TimeDisplayMode` (`0` = tela dividida, `1` = tela única). A tela de configurações ainda não foi adicionada; por enquanto, os valores podem ser definidos no arquivo de CVars do Shipwright. Para usar o bridge, os arquivos `integration/shipwright/CoopAvatarActor.cpp` e `PartyRuntimeBridge.cpp` precisam entrar no target C++ do fork, junto com o núcleo `ocarina_4_time_core`.
 
 ## Regras
 
