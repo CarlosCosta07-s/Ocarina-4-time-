@@ -43,9 +43,9 @@ Ao desconectar uma porta, o contexto correspondente é removido e o ator auxilia
 
 ## Interações de grupo
 
-Os botões configurados em `InputBindings` para agarrar e arremessar são processados no `PartyRuntime`. O núcleo procura o avatar secundário elegível mais próximo no alcance horizontal de 80 unidades e com diferença vertical de até 64 unidades, evitando agarrões entre pisos; em seguida marca a relação de transporte e atualiza a posição do passageiro à frente e acima do portador. A ação de arremessar aplica impulso na direção do portador. O adaptador do ator converte a velocidade de mundo por segundo em valores por frame e deixa gravidade/chão para `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`.
+Os botões configurados em `InputBindings` para agarrar e arremessar são processados no `PartyRuntime`. O núcleo procura o jogador local elegível mais próximo no alcance horizontal de 80 unidades e com diferença vertical de até 64 unidades, evitando agarrões entre pisos; o Link original também pode ser passageiro; em seguida marca a relação de transporte e atualiza a posição do passageiro à frente e acima do portador. A ação de arremessar aplica impulso na direção do portador. O adaptador do ator converte a velocidade de mundo por segundo em valores por frame e deixa gravidade/chão para `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`.
 
-O Link real (jogador 0) pode ser o portador, mas não é selecionado como passageiro; isso evita teletransportar ou sobrescrever a máquina de estados principal do jogo. Jogadores secundários podem carregar uns aos outros. Ao desconectar qualquer participante, o runtime remove as relações de transporte inválidas. As ações não causam dano e não alteram a vida.
+O Link real (jogador 0) e os avatares secundários podem ser portadores ou passageiros no modo local. Um hook `OnPlayerUpdate` aplica o posicionamento de transporte ao Link após sua atualização nativa; o callback do ator auxiliar aplica o estado aos jogadores secundários. Essa integração ainda precisa ser compilada e testada no jogo. Ao desconectar qualquer participante, o runtime remove as relações de transporte inválidas. As ações não causam dano e não alteram a vida.
 
 ## Limites atuais
 
