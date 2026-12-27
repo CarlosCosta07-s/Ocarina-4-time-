@@ -1,8 +1,8 @@
 # Ocarina 4 Time
 
-Mod experimental de multiplayer para Ship of Harkinian. O núcleo suporta até quatro jogadores locais; uma primeira camada de sessões online por relay está em desenvolvimento.
+Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo suporta até quatro jogadores locais e até quatro participantes por sessão online via relay Anchor.
 
-> Estado atual: núcleo experimental 0.12.1. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. O protótipo online transporta snapshots de posição, pose esquelética e equipamento básico por relay Anchor. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge no hook `OnGameFrameUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável. O protótipo online agora possui sessão, cliente do relay Anchor e snapshots de personagens, mas ainda não foi validado entre duas instâncias do jogo e não deve ser anunciado como multiplayer online funcional. As poses recebidas já incluem 24 rotações de esqueleto e dados básicos de aparência/equipamento.
+> Estado atual: núcleo experimental 0.12.1, com melhorias de estabilidade local e online. O modo local possui até quatro controles, tela única compartilhada ou tela dividida, e permite agarrar/carregar/arremessar jogadores em ambos os sentidos, inclusive o Link original. O protótipo online usa sessão por relay Anchor, snapshots de posição, pose esquelética e equipamento básico, seleção determinística de até quatro participantes e proteção da fila contra pacotes antigos após reconexão. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge no hook `OnGameFrameUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável. O protótipo online agora possui sessão, cliente do relay Anchor e snapshots de personagens, mas ainda não foi validado entre duas instâncias do jogo e não deve ser anunciado como multiplayer online funcional. As poses recebidas já incluem 24 rotações de esqueleto e dados básicos de aparência/equipamento.
 
 ## Recursos do núcleo independente
 
@@ -21,7 +21,7 @@ Mod experimental de multiplayer para Ship of Harkinian. O núcleo suporta até q
 - Câmeras independentes atualizadas a partir da entrada de cada jogador e convertidas para posição/alvo em espaço de mundo.
 - Simulador independente de movimento local, com direção relativa à câmera, aceleração/desaceleração e estados de carregamento/arremesso respeitados.
 - Adaptador de movimento para Shipwright: converte stick/câmera em velocidade e yaw para `Actor_MoveXZGravity`; colisão e gravidade continuam pertencendo ao engine.
-- Ações de agarrar e arremessar acionadas pelos botões individuais no `PartyRuntime`; seleção automática do jogador secundário elegível mais próximo, respeitando alcance horizontal e diferença de altura entre pisos.
+- Ações de agarrar e arremessar acionadas pelos botões individuais no `PartyRuntime`; seleção automática do jogador local elegível mais próximo, incluindo o Link original como possível passageiro, respeitando alcance horizontal e diferença de altura entre pisos.
 - Validação de alcance, deslocamento e impulsos para evitar que valores NaN/infinito contaminem os estados de transporte ou arremesso.
 - Estado de carregamento sincronizado com o portador, deslocamento à frente do personagem e limpeza de vínculos quando um jogador desconecta.
 - Arremesso convertido para impulso na escala de mundo de Ocarina of Time; gravidade e colisão continuam no engine.
@@ -41,10 +41,10 @@ Mod experimental de multiplayer para Ship of Harkinian. O núcleo suporta até q
 | Simulador de movimento independente por jogador | Implementado e testado como protótipo isolado; não conectado à física do jogo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
-| Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas; teste de runtime adicionado, execução ainda não confirmada |
+| Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas e aprovadas na CI do núcleo, incluindo carregar/arremessar o Link |
 | Seleção de alvo e saneamento de vínculos | Implementados no núcleo; testes adicionados |
 | Limite vertical para agarrar | Implementado: alcance vertical máximo de 64 unidades no runtime |
-| Transporte e arremesso no ator Shipwright | Adaptador experimental adicionado; precisa de build e teste in-game |
+| Transporte e arremesso no ator Shipwright | Adaptadores experimentais para avatares secundários e para o Link original; precisam de build e teste in-game |
 | Poses independentes de câmera | Implementadas e testadas no núcleo |
 | Viewports 1–4 | Implementados e testados no núcleo |
 | Hook de ciclo de frame do PartyRuntime | Código adicionado em `integration/shipwright/PartyRuntimeBridge.cpp`; ainda não compilado no fork |
