@@ -3,7 +3,13 @@
 
 ## Painel de configuração
 
-`integration/shipwright/PartyMenu.cpp` registra `Network → Ocarina 4 Time` usando `RegisterMenuInitFunc`. O painel permite ligar/desligar o runtime, escolher tela dividida ou tela única, configurar host/porta/nome/código de sala e consultar o estado da conexão Anchor. Ativar online também ativa o runtime principal; desativá-lo desliga a solicitação online. A interface salva as CVars e usa os mesmos campos experimentais documentados em `ONLINE_MULTIPLAYER.md`.
+`integration/shipwright/PartyMenu.cpp` registra `Network → Ocarina 4 Time` usando `RegisterMenuInitFunc`. O painel permite ligar/desligar o runtime, escolher tela dividida ou tela única, configurar host/porta/nome/código de sala, customizar a túnica visual de cada jogador e consultar o estado da conexão Anchor. Ativar online também ativa o runtime principal; desativá-lo desliga a solicitação online. A interface salva as CVars e usa os mesmos campos experimentais documentados em `ONLINE_MULTIPLAYER.md`.
+
+## Customização de aparência
+
+O painel possui uma seção `Character customization` com um seletor independente de túnica para cada slot: usar a túnica equipada, Kokiri (verde), Goron (vermelha) ou Zora (azul). A opção mestre `Ocarina4TimeCustomizationEnabled` ativa a aparência customizada; `Ocarina4TimePlayer1Tunic` até `Ocarina4TimePlayer4Tunic` guardam a seleção de cada jogador. O valor `-1` mantém a túnica equipada.
+
+A aplicação é limitada ao ciclo de renderização: `OnPlayDrawBegin` salva temporariamente o campo visual `Player::currentTunic` e aplica o estilo selecionado antes do desenho; `OnPlayDrawEnd` restaura o valor original. `OnPlayDestroy` limpa os ponteiros temporários durante a troca/saída de cena. Dessa forma, o customizador não altera o inventário, o equipamento salvo nem as regras de proteção do jogo. Os slots 2–4 só têm efeito quando seus avatares locais existem. No online, o snapshot transmite a escolha visual do Link local para que os demais clientes usem a mesma aparência.
 
 ## Estado da integração 0.12.1
 
@@ -11,7 +17,7 @@ O núcleo C++17 já contém lobby, associação de controles, contextos de jogad
 
 - `CoopAvatarActor.cpp/.hpp`: registra um ator auxiliar na categoria `ACTORCAT_NPC`, usando armazenamento `sizeof(Player)` e callbacks próprios. Não executa `Player_Update`; `GET_PLAYER(play)` continua encontrando o Link principal.
 - `PartyRuntimeBridge.cpp/.hpp`: conecta o `PartyRuntime` aos hooks `GameInteractor::OnGameFrameUpdate` e `OnPlayerUpdate`, lê `LUS::ControlDeck`, dimensão da janela, rede e estado dos atores.
-- `PartyMenu.cpp`: registra `Network → Ocarina 4 Time`, com controles de ativação, layout, Anchor e status básico da sala.
+- `PartyMenu.cpp`: registra `Network → Ocarina 4 Time`, com controles de ativação, layout, customização visual por jogador, Anchor e status básico da sala.
 - `CMakeLists.txt`: anexa os módulos do núcleo, adaptadores e painel ao target `soh`.
 
 O ator auxiliar reaproveita o inicializador de modelo do Shipwright (`play->playerInit`) e usa `LinkAnimation_Update`, além de `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`. A movimentação e a colisão de cenário são executadas pelo engine. Ainda não existem estados independentes de inventário, combate, itens, diálogo ou cutscenes. O callback `Destroy` desvincula o `actorToken` do contexto antes de a memória ser liberada; atualização e desenho também são interrompidos enquanto o Link original não estiver disponível.
@@ -30,7 +36,7 @@ A configuração CMake desse manifesto foi verificada em um projeto de teste com
 
 ## Ativação em runtime
 
-O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInteractor::OnGameFrameUpdate` e `OnPlayerUpdate`. O painel `Network → Ocarina 4 Time` controla as opções abaixo:
+O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInteractor::OnGameFrameUpdate`, `OnPlayerUpdate`, `OnPlayDrawBegin`, `OnPlayDrawEnd` e `OnPlayDestroy`. O painel `Network → Ocarina 4 Time` controla as opções abaixo:
 
 - `gEnhancements.Ocarina4TimeEnabled`: padrão `0` (desligado).
 - `gEnhancements.Ocarina4TimeDisplayMode`: `0` para tela dividida e `1` para tela única.
