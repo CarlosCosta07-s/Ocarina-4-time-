@@ -43,7 +43,7 @@ Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo
 | Simulador de movimento independente por jogador | Implementado e testado como protótipo isolado; não conectado à física do jogo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
-| Menu de aparência na pausa | Primeiro painel in-game com seleção de jogador e túnica; código adicionado, mas ainda precisa de compilação integrada e validação visual no Shipwright |
+| Menu de aparência na pausa | Primeiro painel in-game com seleção de jogador e túnica; hooks ajustados para desenhar após a pausa nativa, mas ainda precisa de compilação integrada e validação visual no Shipwright |
 | Inspeção técnica de modelos 3D | Scanner manual de `objects/*` e `alt/objects/*`, oculto por padrão atrás de `gEnhancements.Ocarina4TimeDeveloperTools`; não classifica automaticamente peças de corpo |
 | Núcleo de montagem modular | Estrutura de catálogo, 18 slots, fragmentos por membro, compatibilidade de idade e cálculo de encaixe automático por limites rotacionados e âncoras de origem/destino implementados e cobertos por teste; conexão ao renderer e sincronização online das peças ainda pendentes |
 | Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas e aprovadas na CI do núcleo, incluindo carregar/arremessar o Link |
