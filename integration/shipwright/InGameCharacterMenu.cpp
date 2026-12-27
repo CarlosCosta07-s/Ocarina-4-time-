@@ -1,7 +1,6 @@
 #include "InGameCharacterMenu.hpp"
 
 #include "libu64/gfxprint.h"
-#include "functions.h"
 
 #include <libultraship/bridge/consolevariablebridge.h>
 #include <ship/Context.h>
@@ -15,7 +14,6 @@ extern "C" {
 #include "macros.h"
 #include "variables.h"
 #include "functions.h"
-extern PlayState* gPlayState;
 }
 
 namespace Ocarina4Time {
@@ -165,15 +163,10 @@ void DrawInGameCharacterMenu(PlayState* play) {
     GfxPrint_SetColor(&printer, 194, 195, 203, 255);
     GfxPrint_SetPos(&printer, 8, 19);
     GfxPrint_Printf("C-DOWN: OPEN / CLOSE");
-    if (play->pauseCtx.pageIndex == PAUSE_QUEST) {
-        GfxPrint_SetPos(&printer, 8, 21);
-        GfxPrint_Printf("C-UP / LEFT / RIGHT: QUESTS");
-    } else {
-        GfxPrint_SetPos(&printer, 8, 21);
-        GfxPrint_Printf("C-UP: NEXT PLAYER");
-        GfxPrint_SetPos(&printer, 8, 23);
-        GfxPrint_Printf("C-LEFT / RIGHT: TUNIC");
-    }
+    GfxPrint_SetPos(&printer, 8, 21);
+    GfxPrint_Printf("C-UP: NEXT PLAYER");
+    GfxPrint_SetPos(&printer, 8, 23);
+    GfxPrint_Printf("C-LEFT / RIGHT: TUNIC");
 
     gfx = GfxPrint_Close(&printer);
     GfxPrint_Destroy(&printer);
