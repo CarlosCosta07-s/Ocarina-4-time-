@@ -415,7 +415,7 @@ void CoopAvatarActor_UpdateMainPlayerInteraction(PlayState* play, party::PartyRu
     Player* player = GET_PLAYER(play);
     party::PlayerContext* context = runtime.GetContexts().Get(0U);
     if (context == nullptr || context->remote) {
-        sLastMotion[0] = party::PlayerMotion::Free;
+        CoopAvatarActor_ResetMainPlayerInteraction(play);
         return;
     }
 
