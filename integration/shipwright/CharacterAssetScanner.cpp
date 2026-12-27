@@ -695,11 +695,14 @@ bool BuildCharacterPartDefinitionFromLimb(
         canonicalLimb->vertexBounds.maximum,
     };
     party::CharacterPartMeshFragment fragment{};
-    if (!party::CreateCharacterPartMeshFragment(
+    if (canonicalLimb->primaryDisplayListPath.empty() ||
+        !party::CreateCharacterPartMeshFragment(
             canonicalLimb->hookLimbIndex, targetAttachment, sourceBounds, targetBounds,
             sourceAnchor, targetAnchor, rotationOffsetRadians, fragment)) {
         return false;
     }
+    fragment.sourceDisplayListPath = canonicalLimb->primaryDisplayListPath;
+    fragment.secondaryDisplayListPath = canonicalLimb->secondaryDisplayListPath;
 
     party::CharacterPartDefinition candidate{};
     candidate.id = partId;
