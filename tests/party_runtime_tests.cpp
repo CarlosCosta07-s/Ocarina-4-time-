@@ -124,5 +124,44 @@ int main() {
     assert(restarted.activePlayers == 1U);
     assert(restarted.sessionEvents[0].type == SessionEventType::Joined);
 
+    // Verify that per-controller interaction buttons drive the real runtime.
+    runtime.Reset();
+    deck.connectedPorts = 0x03U;
+    deck.pads[0].button = 0U;
+    deck.pads[1].button = 0x1000U;
+    const PartyFrameResult interactionJoin = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(interactionJoin.activePlayers == 2U);
+
+    PlayerContext* carrier = runtime.GetContexts().Get(0U);
+    PlayerContext* passenger = runtime.GetContexts().Get(1U);
+    assert(carrier != nullptr && passenger != nullptr);
+    carrier->player.position = {0.0F, 0.0F, 0.0F};
+    carrier->player.facingX = 0.0F;
+    carrier->player.facingZ = 1.0F;
+    passenger->player.position = {32.0F, 0.0F, 0.0F};
+
+    deck.pads[0].button = 0x0020U; // Default grab binding.
+    const PartyFrameResult grabbed = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(grabbed.playerInputs[0].grabPressed);
+    carrier = runtime.GetContexts().Get(0U);
+    passenger = runtime.GetContexts().Get(1U);
+    assert(carrier != nullptr && passenger != nullptr);
+    assert(carrier->player.carrying == 1U);
+    assert(passenger->player.motion == PlayerMotion::Carried);
+    assert(passenger->player.carriedBy == 0U);
+    assert(std::fabs(passenger->player.position.y - 40.0F) < 0.0001F);
+
+    deck.pads[0].button = 0x0010U; // Default toss binding.
+    const PartyFrameResult tossed = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(tossed.playerInputs[0].tossPressed);
+    carrier = runtime.GetContexts().Get(0U);
+    passenger = runtime.GetContexts().Get(1U);
+    assert(carrier != nullptr && passenger != nullptr);
+    assert(!carrier->player.carrying.has_value());
+    assert(passenger->player.motion == PlayerMotion::Airborne);
+    assert(!passenger->player.carriedBy.has_value());
+    assert(std::fabs(passenger->player.velocity.z - 300.0F) < 0.0001F);
+    assert(std::fabs(passenger->player.velocity.y - 240.0F) < 0.0001F);
+
     return 0;
 }
