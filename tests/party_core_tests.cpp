@@ -70,7 +70,7 @@ int main() {
     assert(players[0].carrying == 1);
     assert(players[1].motion == PlayerMotion::Carried);
     players[0].position = {4.0F, 2.0F, 8.0F};
-    UpdateCarriedPlayers(players, 1.15F);
+    UpdateCarriedPlayers(players, 1.15F, 24.0F);
     assert(std::fabs(players[1].position.x - 4.0F) < 0.0001F);
     assert(std::fabs(players[1].position.y - 3.15F) < 0.0001F);
     assert(std::fabs(players[1].position.z - 32.0F) < 0.0001F);
