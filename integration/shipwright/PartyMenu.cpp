@@ -107,9 +107,16 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
     onlineEnabled = CVarGetInteger(CVAR_PARTY_ONLINE_ENABLED, 0) != 0;
     const std::string roomCode = CVarGetString(CVAR_PARTY_ONLINE_ROOM_CODE, "");
     const std::string host = CVarGetString(CVAR_PARTY_ONLINE_HOST, "anchor.hm64.org");
-    if (onlineEnabled && (!IsValidRoomCode(roomCode) || host.empty())) {
+    const int configuredPort = CVarGetInteger(CVAR_PARTY_ONLINE_PORT, 43383);
+    if (onlineEnabled && !IsValidRoomCode(roomCode)) {
         ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f),
-                           "Enter a valid room code and server before enabling the session.");
+                           "Room code must contain 4 to 32 letters, numbers, - or _.");
+    }
+    if (onlineEnabled && host.empty()) {
+        ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f), "Enter a server host.");
+    }
+    if (onlineEnabled && (configuredPort < 1 || configuredPort > 65535)) {
+        ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f), "Server port must be between 1 and 65535.");
     }
 
     ImGui::Spacing();
