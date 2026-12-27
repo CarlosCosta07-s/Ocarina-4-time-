@@ -142,6 +142,11 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
                            static_cast<unsigned>(GetOnlinePeerId()));
     }
 
+    const std::string serverMessage = GetOnlineStatusMessage();
+    if (!serverMessage.empty()) {
+        ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f), "Anchor: %s", serverMessage.c_str());
+    }
+
     ImGui::TextWrapped("Online sessions currently support one Link per game instance and up to four peers per room. The online adapter, scene transitions, remote interactions and camera presentation are not yet validated between real game clients.");
 }
 
