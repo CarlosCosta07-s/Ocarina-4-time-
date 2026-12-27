@@ -162,6 +162,35 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
         return;
     }
 
+    if (context->remote) {
+        const party::Vec3& target = context->player.position;
+        const float dx = target.x - actor->world.pos.x;
+        const float dy = target.y - actor->world.pos.y;
+        const float dz = target.z - actor->world.pos.z;
+        const float distanceSquared = dx * dx + dy * dy + dz * dz;
+        if (!std::isfinite(distanceSquared) || distanceSquared > 40000.0F) {
+            actor->world.pos.x = target.x;
+            actor->world.pos.y = target.y;
+            actor->world.pos.z = target.z;
+        } else {
+            constexpr float kRemoteInterpolation = 0.35F;
+            actor->world.pos.x += dx * kRemoteInterpolation;
+            actor->world.pos.y += dy * kRemoteInterpolation;
+            actor->world.pos.z += dz * kRemoteInterpolation;
+        }
+
+        const float remoteYaw = std::atan2(context->player.facingX, context->player.facingZ);
+        actor->shape.rot.y = static_cast<s16>(std::lround(remoteYaw * (32768.0F / kPi)));
+        actor->world.rot.y = actor->shape.rot.y;
+        actor->speedXZ = 0.0F;
+        actor->velocity = {};
+        actor->gravity = 0.0F;
+        sLastMotion[playerId] = context->player.motion;
+        Actor_SetFocus(actor, 50.0F);
+        LinkAnimation_Update(play, &player->skelAnime);
+        return;
+    }
+
     if (context->player.motion == party::PlayerMotion::Carried && context->player.carriedBy.has_value()) {
         Actor* carrier = FindPlayerActor(play, *context->player.carriedBy);
         if (carrier == nullptr) {
@@ -325,6 +354,25 @@ void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime) {
         if (actor == nullptr || actor->update == nullptr) {
             sInputReady[playerId] = false;
             contexts.UnbindActor(playerId);
+            continue;
+        }
+
+        if (context->remote) {
+            const auto currentScene = static_cast<std::uint16_t>(play->sceneNum);
+            const auto currentRoom = static_cast<std::int16_t>(play->roomCtx.curRoom.num);
+            if (context->remoteSceneId != currentScene || context->remoteRoomId != currentRoom) {
+                sInputReady[playerId] = false;
+                contexts.UnbindActor(playerId);
+                if (actor->update != nullptr) {
+                    Actor_Kill(actor);
+                }
+                continue;
+            }
+
+            sInputReady[playerId] = false;
+            sInputs[playerId] = {};
+            sCameraYaw[playerId] = context->camera.yaw;
+            contexts.BindActor(playerId, reinterpret_cast<std::uintptr_t>(actor));
             continue;
         }
 
