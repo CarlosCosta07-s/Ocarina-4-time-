@@ -16,7 +16,7 @@ O novo módulo do núcleo `ShipwrightMovementAdapter` transforma os eixos de mov
 
 No callback do ator, a velocidade aproxima-se do alvo com aceleração limitada por frame. Em seguida, o código chama `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`; a simulação de gravidade e a colisão com o chão/cenário continuam no Shipwright, não no simulador independente do núcleo.
 
-A animação atual avança por `SkelAnime_Update` e usa o modelo Player inicializado. Ainda não há transições completas entre idle, corrida, salto e ações contextuais.
+O `play->playerInit` do Shipwright inicializa o esqueleto com a animação-base de espera escolhida para o `modelAnimType` do avatar. O callback avança essa animação por `LinkAnimation_Update`, a mesma rotina usada pelo jogador original. Ainda não há transições de idle para caminhada/corrida, salto ou ações contextuais; o avatar mantém a animação-base enquanto se move.
 
 ## Hook do runtime
 
