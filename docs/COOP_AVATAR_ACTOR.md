@@ -6,7 +6,7 @@ Estado: código experimental de integração adicionado em `integration/shipwrig
 
 O Shipwright permite registrar um tipo de ator dinâmico por `ActorDBInit`. O arquivo de integração registra `Ocarina4Time_CoopAvatar` com ID dinâmico, categoria `ACTORCAT_NPC`, `OBJECT_GAMEPLAY_KEEP`, armazenamento `sizeof(Player)` e callbacks próprios de inicialização, destruição, atualização e desenho.
 
-O ator auxiliar não entra na categoria `ACTORCAT_PLAYER`. Assim, a macro `GET_PLAYER(play)` continua retornando o Link original e o novo ator não substitui o jogador principal.
+O ator auxiliar não entra na categoria `ACTORCAT_PLAYER`. Assim, a macro `GET_PLAYER(play)` continua retornando o Link original e o novo ator não substitui o jogador principal. O callback `Destroy` limpa o `actorToken` do contexto correspondente antes de o engine liberar a memória do ator; isso evita manter um endereço pendente quando um ator é removido durante uma transição. O callback de atualização também encerra o avatar se o Link principal não estiver disponível, pois `Actor_MoveXZGravity` consulta o jogador global do engine.
 
 A inicialização visual segue o caminho restrito já usado pelo Anchor `DummyPlayer`: prepara o item vazio, define o grupo de modelo, chama `play->playerInit` e `play->func_11D54`, remove o efeito de arma que o avatar não utiliza e chama `Player_Draw` na fase de desenho. Não chama `Player_Init`, `Player_Update` ou `PlayerCall_Update`.
 
@@ -34,7 +34,7 @@ O fork deve incluir `integration/shipwright` pelo `CMakeLists.txt` raiz do Shipw
 add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
 ```
 
-O `CMakeLists.txt` desse diretório anexa o núcleo e os dois adaptadores ao target `soh`. O bridge registra e chama automaticamente `PartyRuntime::Tick()` e `CoopAvatarActor_Sync()` uma vez por frame na thread principal do jogo, pelo hook `OnGameFrameUpdate`, depois da atualização atual. Os avatares recebem o input no update de atores seguinte. Ela gerencia somente jogadores secundários (IDs 1–3). O ID 0 continua sendo o Link original. Para cada jogador ativo, registra o ator se necessário, cria-o ao lado do Link, entrega seu input e yaw de câmera e publica a posição/velocidade do ator no contexto do núcleo. Quando o slot deixa de estar ativo, o ator auxiliar é morto.
+O `CMakeLists.txt` desse diretório anexa o núcleo e os dois adaptadores ao target `soh`. O bridge registra e chama automaticamente `PartyRuntime::Tick()` e `CoopAvatarActor_Sync()` uma vez por frame na thread principal do jogo, pelo hook `OnGameFrameUpdate`, depois da atualização atual. Os avatares recebem o input no update de atores seguinte. Ela gerencia somente jogadores secundários (IDs 1–3). O ID 0 continua sendo o Link original. Para cada jogador ativo, registra o ator se necessário, cria-o ao lado do Link, entrega seu input e yaw de câmera e publica a posição/velocidade do ator no contexto do núcleo. Quando o slot deixa de estar ativo, o ator auxiliar é morto. O token de ator é desvinculado tanto no callback `Destroy` quanto nos caminhos em que o avatar não pode ser encontrado, registrado ou atualizado.
 
 A chamada automática está implementada no `PartyRuntimeBridge.cpp`; ela só será compilada e executada depois que o diretório `integration/shipwright` for adicionado ao CMake raiz do fork, após `add_subdirectory(soh)`.
 
