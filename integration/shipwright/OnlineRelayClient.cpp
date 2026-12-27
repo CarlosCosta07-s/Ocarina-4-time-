@@ -143,8 +143,7 @@ void OnlineRelayClient::ProcessOutgoingPackets() {
     }
 
     for (const nlohmann::json& packet : pending) {
-        const std::string serialized = packet.dump();
-        Network::SendJsonToRemote(serialized.c_str());
+        Network::SendJsonToRemote(packet);
     }
 }
 
@@ -184,8 +183,7 @@ void OnlineRelayClient::SendHandshake() {
         {"entranceIndex", 0},
     };
 
-    const std::string serialized = handshake.dump();
-    Network::SendJsonToRemote(serialized.c_str());
+    Network::SendJsonToRemote(handshake);
 }
 
 } // namespace Ocarina4Time
