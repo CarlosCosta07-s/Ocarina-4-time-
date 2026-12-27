@@ -19,16 +19,14 @@ struct RawPadState {
 };
 
 struct InputBindings {
-    std::uint32_t interact = 0x00008000U;      // A
-    std::uint32_t attack = 0x00004000U;        // B
-    std::uint32_t lockOn = 0x00002000U;        // Z
-    std::uint32_t grab = 0x00000020U;          // L, party mode only
-    std::uint32_t toss = 0x00000010U;          // R, party mode only
-    std::uint32_t itemPrimary = 0x00000008U;   // C-Up
-    std::uint32_t itemSecondary = 0x00000004U; // C-Down
-    std::uint32_t menu = 0x00001000U;          // Start
-    // Disabled by default: the upstream N64 pad layout does not guarantee a
-    // logical right-stick-click bit in OSContPad::button.
+    std::uint32_t interact = 0x00008000U;
+    std::uint32_t attack = 0x00004000U;
+    std::uint32_t lockOn = 0x00002000U;
+    std::uint32_t grab = 0x00000020U;
+    std::uint32_t toss = 0x00000010U;
+    std::uint32_t itemPrimary = 0x00000008U;
+    std::uint32_t itemSecondary = 0x00000004U;
+    std::uint32_t menu = 0x00001000U;
     std::uint32_t recenterCamera = 0U;
 };
 
@@ -61,8 +59,22 @@ struct PlayerFrameInput {
 using ControllerPadArray = std::array<RawPadState, kMaxControllerPorts>;
 using PlayerInputArray = std::array<PlayerFrameInput, kMaxLocalPlayers>;
 
-// Samples the OSContPad-compatible fields exposed by Shipwright's LUS::ControlDeck.
-// pressedButtons is calculated from the previous sample for each physical port.
+enum class SessionEventType : std::uint8_t {
+    None,
+    Joined,
+    Left,
+    JoinRejected,
+};
+
+struct SessionEvent {
+    SessionEventType type = SessionEventType::None;
+    JoinResult joinResult = JoinResult::Joined;
+    std::uint8_t playerId = 0;
+    std::uint8_t controllerPort = 0;
+};
+
+using SessionEventArray = std::array<SessionEvent, kMaxControllerPorts>;
+
 class PadInputSampler {
   public:
     template <typename PadType>
@@ -96,6 +108,10 @@ class PadInputSampler {
 };
 
 float NormalizeAxis(std::int8_t value);
+
+SessionEventArray UpdateLocalSession(LocalSession& session, ControllerPadArray& pads,
+                                     std::uint32_t joinButtonMask = 0x00001000U);
+
 PlayerInputArray ReadPlayerInputs(const LocalSession& session, const ControllerPadArray& pads,
                                   const PlayerInputSettings& settings = {});
 
