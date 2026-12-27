@@ -344,7 +344,7 @@ bool ScanDisplayListBounds(const std::string& rawPath, BoundsTraversal& traversa
             }
             const std::uint32_t commandWord = static_cast<std::uint32_t>(instruction.words.w0);
             const std::size_t count = (commandWord >> 12U) & 0xFFU;
-            const std::size_t byteOffset = static_cast<std::uint32_t>(instruction.words.w1);
+            const std::uintptr_t byteOffset = static_cast<std::uintptr_t>(instruction.words.w1);
             const std::uint64_t hash =
                 (static_cast<std::uint64_t>(static_cast<std::uint32_t>(instructions[index + 1U].words.w0)) << 32U) |
                 static_cast<std::uint32_t>(instructions[index + 1U].words.w1);
