@@ -34,6 +34,15 @@ std::array<bool, party::kMaxLocalPlayers> sInputReady{};
 std::array<party::PlayerMotion, party::kMaxLocalPlayers> sLastMotion{};
 std::array<std::int8_t, party::kMaxLocalPlayers> sAvatarAge{{-1, -1, -1, -1}};
 std::array<bool, party::kMaxLocalPlayers> sAvatarWasRemote{};
+
+enum class AvatarAnimationMode : std::uint8_t {
+    Idle,
+    Walk,
+    Run,
+};
+
+std::array<LinkAnimationHeader*, party::kMaxLocalPlayers> sAvatarIdleAnimations{};
+std::array<AvatarAnimationMode, party::kMaxLocalPlayers> sAvatarAnimationModes{};
 std::array<std::array<Vec3s, party::kRemoteSkeletonLimbCount>, party::kMaxLocalPlayers>
     sRemoteJointTables{};
 std::array<std::chrono::steady_clock::time_point, party::kMaxLocalPlayers> sRemoteLastUpdate{};
@@ -110,6 +119,36 @@ bool RegisterAvatarActor() {
     return sCoopAvatarActorId >= 0;
 }
 
+void ApplyAvatarAnimation(PlayState* play, Player* player, std::uint8_t playerId,
+                           AvatarAnimationMode desiredMode) {
+    if (play == nullptr || player == nullptr || playerId >= party::kMaxLocalPlayers ||
+        sAvatarAnimationModes[playerId] == desiredMode) {
+        return;
+    }
+
+    LinkAnimationHeader* animation = nullptr;
+    switch (desiredMode) {
+        case AvatarAnimationMode::Idle:
+            animation = sAvatarIdleAnimations[playerId];
+            break;
+        case AvatarAnimationMode::Walk:
+            animation = reinterpret_cast<LinkAnimationHeader*>(gPlayerAnim_link_normal_walk);
+            break;
+        case AvatarAnimationMode::Run:
+            animation = reinterpret_cast<LinkAnimationHeader*>(gPlayerAnim_link_normal_run);
+            break;
+    }
+    if (animation == nullptr) {
+        return;
+    }
+
+    // A short negative morph blends from the current joint table, avoiding a
+    // visible snap when a locally controlled avatar changes locomotion state.
+    LinkAnimation_Change(play, &player->skelAnime, animation, 1.0F, 0.0F,
+                         Animation_GetLastFrame(animation), ANIMMODE_LOOP, -4.0F);
+    sAvatarAnimationModes[playerId] = desiredMode;
+}
+
 void CoopAvatarActor_Init(Actor* actor, PlayState* play) {
     Player* player = reinterpret_cast<Player*>(actor);
     const std::uint8_t playerId = GetPlayerId(actor);
@@ -139,6 +178,9 @@ void CoopAvatarActor_Init(Actor* actor, PlayState* play) {
     if (playerId < party::kMaxLocalPlayers) {
         sAvatarAge[playerId] = static_cast<std::int8_t>(avatarAge);
         sAvatarWasRemote[playerId] = isRemote;
+        sAvatarIdleAnimations[playerId] =
+            reinterpret_cast<LinkAnimationHeader*>(player->skelAnime.animation);
+        sAvatarAnimationModes[playerId] = AvatarAnimationMode::Idle;
     }
 
     Effect_Delete(play, player->meleeWeaponEffectIndex);
@@ -159,6 +201,8 @@ void CoopAvatarActor_Destroy(Actor* actor, PlayState* play) {
         sLastMotion[playerId] = party::PlayerMotion::Free;
         sAvatarAge[playerId] = -1;
         sAvatarWasRemote[playerId] = false;
+        sAvatarIdleAnimations[playerId] = nullptr;
+        sAvatarAnimationModes[playerId] = AvatarAnimationMode::Idle;
         sRemoteHasUpdate[playerId] = false;
         sRemoteLastUpdate[playerId] = {};
         // Actor_Delete frees this allocation immediately after the destroy callback.
@@ -284,6 +328,7 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
             actor->gravity = 0.0F;
             actor->bgCheckFlags &= ~BGCHECKFLAG_GROUND;
             sLastMotion[playerId] = party::PlayerMotion::Carried;
+            ApplyAvatarAnimation(play, player, playerId, AvatarAnimationMode::Idle);
             Actor_SetFocus(actor, 50.0F);
             LinkAnimation_Update(play, &player->skelAnime);
             return;
@@ -309,6 +354,7 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
     }
 
     if (context->player.motion == party::PlayerMotion::Airborne) {
+        ApplyAvatarAnimation(play, player, playerId, AvatarAnimationMode::Idle);
         Actor_MoveXZGravity(actor);
         Actor_UpdateBgCheckInfo(play, actor, 26.0F, 6.0F, 100.0F, 7);
         if ((actor->bgCheckFlags & BGCHECKFLAG_GROUND) != 0 && actor->velocity.y <= 0.0F) {
@@ -337,14 +383,19 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
         actor->shape.rot.y = actor->world.rot.y;
     }
 
+    const AvatarAnimationMode desiredAnimation =
+        actor->speedXZ >= 3.25F ? AvatarAnimationMode::Run
+        : actor->speedXZ >= 0.25F ? AvatarAnimationMode::Walk
+                                  : AvatarAnimationMode::Idle;
+    ApplyAvatarAnimation(play, player, playerId, desiredAnimation);
+
     // Shipwright owns gravity and scene collision.
     Actor_MoveXZGravity(actor);
     Actor_UpdateBgCheckInfo(play, actor, 26.0F, 6.0F, 100.0F, 7);
     sLastMotion[playerId] = party::PlayerMotion::Free;
     Actor_SetFocus(actor, 50.0F);
-    // play->playerInit initializes the model-specific wait animation from
-    // modelAnimType. Advance it through Link's native animation path without
-    // executing the global Player_Update callback.
+    // Advance the selected Link locomotion animation through the native
+    // animation path without invoking the global Player_Update callback.
     LinkAnimation_Update(play, &player->skelAnime);
 }
 
