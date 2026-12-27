@@ -36,7 +36,7 @@ add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
 
 O `CMakeLists.txt` desse diretório anexa o núcleo e os dois adaptadores ao target `soh`. O bridge registra e chama automaticamente `PartyRuntime::Tick()` e `CoopAvatarActor_Sync()` uma vez por frame na thread principal do jogo, pelo hook `OnGameFrameUpdate`, depois da atualização atual. Os avatares recebem o input no update de atores seguinte. Ela gerencia somente jogadores secundários (IDs 1–3). O ID 0 continua sendo o Link original. Para cada jogador ativo, registra o ator se necessário, cria-o ao lado do Link, entrega seu input e yaw de câmera e publica a posição/velocidade do ator no contexto do núcleo. Quando o slot deixa de estar ativo, o ator auxiliar é morto.
 
-O repositório principal ainda não contém um ponto de chamada automático dentro do loop do Shipwright.
+A chamada automática está implementada no `PartyRuntimeBridge.cpp`; ela só será compilada e executada depois que o diretório `integration/shipwright` for adicionado ao CMake raiz do fork, após `add_subdirectory(soh)`.
 
 ## Limitações atuais
 
