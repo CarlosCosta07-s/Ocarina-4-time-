@@ -14,9 +14,11 @@ int main() {
     inputs[0].active = true;
     inputs[0].playerId = 0;
     inputs[0].controllerPort = 0;
+    inputs[0].look = {0.6F, 0.1F};
     inputs[1].active = true;
     inputs[1].playerId = 1;
     inputs[1].controllerPort = 1;
+    inputs[1].look = {-0.4F, -0.1F};
 
     PlayerContextRegistry registry;
     registry.Sync(session, inputs, 1920, 1080);
@@ -53,6 +55,14 @@ int main() {
     assert(registry.Get(0)->actorToken == 0x1000U);
     assert(registry.Get(1)->actorToken == 0x2000U);
 
+    registry.Get(0)->camera.initialized = false;
+    registry.Get(1)->camera.initialized = false;
+    registry.UpdateCameras(1.0F / 60.0F);
+    assert(registry.Get(0)->camera.initialized && registry.Get(1)->camera.initialized);
+    assert(std::fabs(registry.Get(0)->camera.yaw) > 0.001F);
+    assert(std::fabs(registry.Get(1)->camera.yaw) > 0.001F);
+    assert(std::fabs(registry.Get(0)->camera.yaw - registry.Get(1)->camera.yaw) > 0.001F);
+
     assert(session.LeaveControllerPort(0));
     registry.Sync(session, inputs, 1920, 1080);
     assert(registry.Get(0) == nullptr);
@@ -86,7 +96,6 @@ int main() {
 
     const CameraPose clamped = BuildCameraPose(rig, 0.0F);
     assert(clamped.distance == 40.0F);
-
     const CameraPose invalid = BuildCameraPose(rig, std::nanf(""));
     assert(invalid.distance == 260.0F);
 
