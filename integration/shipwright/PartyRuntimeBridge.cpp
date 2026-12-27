@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <memory>
@@ -44,7 +45,7 @@ OnlineRelayClient sOnlineRelay{};
 std::array<std::uint32_t, party::kMaxLocalPlayers> sRemotePeerIds{};
 bool sWasEnabled = false;
 bool sOnlineStarted = false;
-bool sOnlineCapacityRejected = false;
+std::atomic<bool> sOnlineCapacityRejected{false};
 std::string sOnlineRoomCode{};
 std::string sOnlineHost{};
 std::string sOnlinePlayerName{};
@@ -512,7 +513,10 @@ void ResetAndRemoveAvatars() {
 }
 
 void TickPartyRuntime() {
-    const bool enabled = CVarGetInteger(CVAR_PARTY_ENABLED, 0) != 0;
+    // The online toggle also activates the shared party runtime. This keeps
+    // saved configurations working even before the settings panel is opened.
+    const bool enabled = CVarGetInteger(CVAR_PARTY_ENABLED, 0) != 0 ||
+                        CVarGetInteger(CVAR_PARTY_ONLINE_ENABLED, 0) != 0;
     if (!enabled) {
         if (sWasEnabled) {
             ResetAndRemoveAvatars();
@@ -599,7 +603,7 @@ bool IsOnlineReady() {
 }
 
 bool IsOnlineCapacityRejected() {
-    return sOnlineCapacityRejected;
+    return sOnlineCapacityRejected.load();
 }
 
 std::uint32_t GetOnlinePeerId() {
