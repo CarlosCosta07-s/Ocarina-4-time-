@@ -264,10 +264,26 @@ bool OnlineSession::IsValidRoomCode(const std::string& roomCode) {
 
 bool OnlineSession::IsValidSnapshot(const OnlinePlayerSnapshot& snapshot) {
     const PlayerState& player = snapshot.player;
-    if (snapshot.hasVisualState &&
-        (snapshot.visual.linkAge > 1U ||
-         !IsFiniteAndBounded(snapshot.visual.unknown85C, 100000.0F))) {
-        return false;
+    if (snapshot.hasVisualState) {
+        const RemotePlayerVisualState& visual = snapshot.visual;
+        // Match the valid runtime ranges in Shipwright's PlayerBoots,
+        // PlayerShield, PlayerTunic, PlayerItemAction and PlayerModelGroup
+        // enums. Reject sentinel values and arbitrary network-controlled
+        // indices before they reach the actor/model adapter.
+        constexpr std::uint8_t kMaximumBootsValue = 5U;   // PLAYER_BOOTS_MAX - 1
+        constexpr std::uint8_t kMaximumShieldValue = 3U;  // PLAYER_SHIELD_MAX - 1
+        constexpr std::uint8_t kMaximumTunicValue = 2U;   // PLAYER_TUNIC_MAX - 1
+        constexpr std::int8_t kMinimumItemAction = -1;   // unused/none sentinel
+        constexpr std::int8_t kMaximumItemAction = 0x42; // PLAYER_IA_MAX - 1
+        constexpr std::uint8_t kMaximumModelGroup = 0x0FU; // PLAYER_MODELGROUP_MAX - 1
+        if (visual.linkAge > 1U || visual.currentBoots > kMaximumBootsValue ||
+            visual.currentShield > kMaximumShieldValue || visual.currentTunic > kMaximumTunicValue ||
+            visual.itemAction < kMinimumItemAction || visual.itemAction > kMaximumItemAction ||
+            visual.heldItemAction < kMinimumItemAction || visual.heldItemAction > kMaximumItemAction ||
+            visual.modelGroup > kMaximumModelGroup ||
+            !IsFiniteAndBounded(visual.unknown85C, 100000.0F)) {
+            return false;
+        }
     }
 
     if (!IsFiniteAndBounded(player.position.x, kMaximumWorldCoordinate) ||
