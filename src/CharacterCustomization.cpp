@@ -147,6 +147,7 @@ bool IsValidDefinition(const CharacterPartDefinition& definition) {
     for (const CharacterPartMeshFragment& fragment : definition.meshes) {
         CharacterFitTransform fit{};
         if (fragment.sourceLimbIndex == 0U || !IsValidAttachment(fragment.targetAttachment) ||
+            fragment.sourceDisplayListPath.empty() ||
             !ComputeCharacterFitTransform(fragment, fit)) {
             return false;
         }
@@ -325,6 +326,8 @@ bool BuildCharacterAssembly(const CharacterAppearance& appearance,
                 fragment.targetAttachment,
                 definition->sourceSkeletonPath,
                 fragment.sourceLimbIndex,
+                fragment.sourceDisplayListPath,
+                fragment.secondaryDisplayListPath,
                 fit,
             });
         }
