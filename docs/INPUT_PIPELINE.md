@@ -1,46 +1,60 @@
 # Ponte de entrada: quatro controles locais
 
-## Interface do upstream usada como referência
+## Interfaces usadas como referência
 
-A implementação atual do libultraship fornece:
+A implementação de libultraship fornece:
 
-- `Ship::ControlDeck::GetControllerBits()`, que retorna o bitmask de portas conectadas.
-- `LUS::ControlDeck::GetPads()`, que retorna o buffer com os estados `OSContPad`.
-- O tipo `OSContPad` expõe `button`, `stick_x`, `stick_y`, `right_stick_x` e `right_stick_y`.
+- `Ship::ControlDeck::GetControllerBits()`, bitmask de portas conectadas.
+- `LUS::ControlDeck::GetPads()`, buffer com um estado `OSContPad` por porta.
+- Campos compatíveis com `OSContPad`: `button`, `stick_x`, `stick_y`, `right_stick_x` e `right_stick_y`.
 
-A classe `party::PadInputSampler` usa um template sobre esses campos, evitando que o núcleo independente precise incluir cabeçalhos internos do Shipwright. Ela calcula o pressionamento por borda (`pressedButtons = current & ~previous`) separadamente para cada porta. Ao desconectar uma porta, o histórico dela é zerado para que uma reconexão não herde botões presos.
+A classe `party::PadInputSampler` lê esses campos por template. Ela produz um snapshot para cada porta e calcula `pressedButtons = current & ~previous` separadamente por controle. Quando uma porta desconecta, seu histórico de botões é zerado.
 
-## Exemplo de uso na camada Shipwright
+## Lobby automático
 
-O código abaixo mostra a ligação pretendida; ainda precisa ser chamado pelo ponto de atualização apropriado no fork do Shipwright:
+`UpdateLocalSession()` processa os snapshots após a amostragem:
+
+- Um controle conectado ainda não atribuído entra quando pressiona Start.
+- O Start é removido dos eventos de pressionamento no frame de entrada, para não abrir o pause/menu ao mesmo tempo.
+- Um jogador é removido quando sua porta deixa de aparecer no bitmask de controles conectados.
+- Ao reconectar, o controle precisa pressionar Start novamente para entrar.
+- A ordem de entrada define os IDs dos slots livres. O primeiro controle a entrar recebe o slot 0.
+
+## Exemplo de ligação na camada Shipwright
+
+O exemplo abaixo é o ponto de ligação pretendido; ainda precisa ser chamado uma única vez por frame no fork do Shipwright:
 
 ```cpp
 auto baseDeck = Ship::Context::GetRawInstance()->GetControlDeck();
-auto lusDeck = std::dynamic_pointer_cast<LUS::ControlDeck>(baseDeck);
+if (baseDeck != nullptr) {
+    auto lusDeck = std::dynamic_pointer_cast<LUS::ControlDeck>(baseDeck);
+    auto* connectedPorts = baseDeck->GetControllerBits();
 
-if (lusDeck != nullptr && baseDeck->GetControllerBits() != nullptr) {
-    const auto rawPads = padSampler.Sample(
-        lusDeck->GetPads(),
-        party::kMaxControllerPorts,
-        *baseDeck->GetControllerBits()
-    );
-    const auto playerInputs = party::ReadPlayerInputs(localSession, rawPads, inputSettings);
-    // Encaminhar playerInputs[playerId] ao contexto de gameplay daquele jogador.
+    if (lusDeck != nullptr && connectedPorts != nullptr) {
+        auto rawPads = padSampler.Sample(
+            lusDeck->GetPads(),
+            party::kMaxControllerPorts,
+            *connectedPorts
+        );
+        auto sessionEvents = party::UpdateLocalSession(localSession, rawPads);
+        auto playerInputs = party::ReadPlayerInputs(localSession, rawPads, inputSettings);
+        // Encaminhar playerInputs[playerId] ao contexto correspondente.
+    }
 }
 ```
 
-O exemplo não deve ser chamado em paralelo nem em mais de um ponto por frame: a detecção de borda depende de uma única amostragem consistente por frame.
+Não chame o sampler mais de uma vez por frame: a detecção de borda e o consumo de Start dependem da ordem de amostragem.
 
-## Contrato dos dados
+## Dados por jogador
 
-Cada slot ativo recebe `PlayerFrameInput` com ID estável, porta física, movimento, câmera, botões segurados e eventos de pressão. Slots inativos ou com controle desconectado recebem `active = false`.
+Cada `PlayerFrameInput` ativo contém ID do jogador, porta, analógicos normalizados, botões segurados e eventos de pressão. Os eventos de sessão são indexados pela porta física e indicam entrada, saída ou rejeição.
 
-- `move` usa o analógico esquerdo e dead zone radial.
-- `look` usa o analógico direito e dead zone radial.
-- `attackHeld` é nível de botão; `attackPressed` é evento de borda.
-- `grabPressed` e `tossPressed` são ações do modo festa e só devem ser consumidas quando este modo estiver habilitado.
-- A recentralização vem desabilitada por padrão porque o layout N64 de `OSContPad::button` não garante um bit portátil para clique do analógico direito.
+- `move`: analógico esquerdo com dead zone radial.
+- `look`: analógico direito com dead zone radial.
+- `attackHeld` é nível contínuo; `attackPressed` é evento de borda.
+- `grabPressed` e `tossPressed` só devem ser consumidos quando o modo festa estiver ligado.
+- O binding de recentralização vem desativado por padrão porque o layout N64 de `OSContPad::button` não garante um bit portátil para clique do analógico direito.
 
 ## Limite atual
 
-Esta ponte gera dados separados; ela não cria atores adicionais nem substitui automaticamente as leituras globais de `play->state.input[0]` existentes no jogo. A integração ainda precisa introduzir contexto de jogador, atualização de atores/câmeras e composição de renderização.
+Esta camada gera eventos e dados por jogador, mas ainda não cria personagens adicionais nem substitui todas as leituras globais de `play->state.input[0]`. A integração exige contexto próprio de jogador, atualização de atores/câmeras e composição no renderer.
