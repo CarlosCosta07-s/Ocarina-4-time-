@@ -17,8 +17,11 @@ enum class TwoPlayerLayout : std::uint8_t {
     Stacked,
 };
 
-// Returns integer pixel rectangles covering the output without overlap.
-// Player order is stable and starts at the top-left.
+enum class DisplayMode : std::uint8_t {
+    SingleScreen,
+    SplitScreen,
+};
+
 std::vector<Viewport> ComputeViewports(int width, int height, unsigned playerCount,
                                        TwoPlayerLayout twoPlayerLayout = TwoPlayerLayout::SideBySide);
 
