@@ -45,9 +45,9 @@ int main() {
     assert(player0Input.active && player0Input.controllerPort == 0U);
     assert(player1Input.active && player1Input.controllerPort == 1U);
     assert(player0Input.attackPressed && player0Input.attackHeld);
-    assert(!player0Input.menuPressed);
+    assert(player0Input.menuPressed); // Port 0 keeps Start for Link's original pause menu.
     assert(!player1Input.menuPressed);
-    assert(player0Input.pressedButtons == 0x4000U);
+    assert(player0Input.pressedButtons == 0x5000U);
     assert(player0Input.move.x > 0.99F);
     assert(player1Input.move.y < -0.99F);
 
