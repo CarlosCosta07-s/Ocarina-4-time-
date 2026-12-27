@@ -132,7 +132,9 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
         ImGui::Text("Connected; waiting for room assignment...");
     } else {
         ImGui::TextColored(ImVec4(0.35f, 0.9f, 0.45f, 1.0f),
-                           "Connected - peer ID: %u", GetOnlinePeerId());
+                           "Connected - %u/4 participants (peer ID: %u)",
+                           static_cast<unsigned>(GetOnlineParticipantCount()),
+                           static_cast<unsigned>(GetOnlinePeerId()));
     }
 
     ImGui::TextWrapped("Online sessions currently support one Link per game instance and up to four peers per room. The online adapter, scene transitions, remote interactions and camera presentation are not yet validated between real game clients.");
