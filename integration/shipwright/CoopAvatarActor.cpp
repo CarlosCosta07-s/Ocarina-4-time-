@@ -394,6 +394,18 @@ void PublishActorState(party::PlayerContext& context, const Actor* actor) {
 
 } // namespace
 
+void CoopAvatarActor_ResetMainPlayerInteraction(PlayState* play) {
+    if (play != nullptr && GET_PLAYER(play) != nullptr &&
+        sLastMotion[0] == party::PlayerMotion::Carried) {
+        Actor* actor = &GET_PLAYER(play)->actor;
+        actor->gravity = -1.0F;
+        actor->speedXZ = 0.0F;
+        actor->velocity = {};
+    }
+    // Airborne throws are left to the native physics even if the session ends.
+    sLastMotion[0] = party::PlayerMotion::Free;
+}
+
 void CoopAvatarActor_UpdateMainPlayerInteraction(PlayState* play, party::PartyRuntime& runtime) {
     if (play == nullptr || GET_PLAYER(play) == nullptr) {
         sLastMotion[0] = party::PlayerMotion::Free;
