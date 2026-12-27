@@ -2,7 +2,7 @@
 
 Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
 
-> Estado atual: núcleo experimental 0.8.0. Esta versão acrescenta a escolha entre tela única compartilhada e tela dividida, com câmera de grupo e preservação dos controles individuais. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
+> Estado atual: núcleo experimental 0.9.0. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
 
 ## Recursos do núcleo independente
 
@@ -19,6 +19,7 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 - Proteção contra vincular o mesmo token de ator a dois jogadores.
 - Um proprietário ativo para ações globais da campanha: pausa, diálogo, cutscene, transição de sala e salvamento.
 - Câmeras independentes atualizadas a partir da entrada de cada jogador e convertidas para posição/alvo em espaço de mundo.
+- Simulador independente de movimento local, com direção relativa à câmera, aceleração/desaceleração e estados de carregamento/arremesso respeitados.
 - Agarrar, carregar e arremessar sem dano no núcleo de festa.
 
 ## Estado da integração com o jogo
@@ -33,6 +34,7 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 | Câmera compartilhada com enquadramento dinâmico do grupo | Implementada e testada no núcleo |
 | Opção visual no menu de configurações do jogo | Pendente de integração no Shipwright |
 | Contextos independentes por jogador | Implementados e testados no núcleo |
+| Simulador de movimento independente por jogador | Implementado e testado como protótipo isolado; não conectado à física do jogo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
 | Poses independentes de câmera | Implementadas e testadas no núcleo |
@@ -53,13 +55,13 @@ Requisitos: CMake 3.16+ e compilador C++17.
     cmake --build build --config Release
     ctest --test-dir build --output-on-failure
 
-Os cinco executáveis de teste mantêm as asserções ativas também em Release.
+Os seis executáveis de teste mantêm as asserções ativas também em Release.
 
 ## Limite da integração
 
-O núcleo agora organiza dados para um personagem por jogador, mas não cria cópias reais do Link. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token de ator é apenas uma identidade opaca; não é dereferenciado nem possui o ator.
+O núcleo agora organiza dados para um personagem por jogador, mas não cria cópias reais do Link. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token de ator é apenas uma identidade opaca; não é dereferenciado nem possui o ator. O simulador de movimento 0.9.0 também é apenas uma base de teste e não substitui a física/colisão do jogo.
 
-Consulte docs/INPUT_PIPELINE.md, docs/PARTY_RUNTIME.md, docs/DISPLAY_MODES.md, docs/PLAYER_CONTEXTS.md, docs/UPSTREAM_ARCHITECTURE.md e docs/SHIPWRIGHT_INTEGRATION.md.
+Consulte docs/INPUT_PIPELINE.md, docs/PARTY_RUNTIME.md, docs/DISPLAY_MODES.md, docs/PLAYER_CONTEXTS.md, docs/PLAYER_MOVEMENT.md, docs/UPSTREAM_ARCHITECTURE.md e docs/SHIPWRIGHT_INTEGRATION.md.
 
 ## Regras
 
