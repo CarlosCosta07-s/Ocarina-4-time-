@@ -36,6 +36,14 @@ struct CharacterAssetLimb {
     std::int16_t jointZ = 0;
 };
 
+struct CharacterAssetStaticMesh {
+    std::string resourcePath{};
+    std::string displayName{};
+    std::string objectFolder{};
+    std::size_t instructionCount = 0U;
+    bool isCustomAsset = false;
+};
+
 struct CharacterAssetSkeleton {
     std::string resourcePath{};
     std::string displayName{};
@@ -53,6 +61,7 @@ struct CharacterAssetScanResult {
     std::size_t examinedResourceCount = 0U;
     std::size_t rejectedSkeletonCount = 0U;
     std::vector<CharacterAssetSkeleton> skeletons{};
+    std::vector<CharacterAssetStaticMesh> staticMeshes{};
     std::string statusMessage{};
 };
 
