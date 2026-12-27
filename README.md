@@ -2,7 +2,7 @@
 
 Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo suporta até quatro jogadores locais e até quatro participantes por sessão online via relay Anchor.
 
-> Estado atual: núcleo experimental 0.12.1, com melhorias de estabilidade local e online. O modo local possui até quatro controles, tela única compartilhada ou tela dividida, e permite agarrar/carregar/arremessar jogadores em ambos os sentidos, inclusive o Link original. O protótipo online usa sessão por relay Anchor, snapshots de posição, pose esquelética e equipamento básico, seleção determinística de até quatro participantes e proteção da fila contra pacotes antigos após reconexão. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge nos hooks `OnGameFrameUpdate` e `OnPlayerUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável. O protótipo online agora possui sessão, cliente do relay Anchor e snapshots de personagens, mas ainda não foi validado entre duas instâncias do jogo e não deve ser anunciado como multiplayer online funcional. As poses recebidas já incluem 24 rotações de esqueleto e dados básicos de aparência/equipamento. O painel também oferece customização visual de túnica independente para cada slot local, aplicada apenas durante o desenho e enviada aos participantes online.
+> Estado atual: núcleo experimental 0.12.1, com melhorias de estabilidade local e online. O modo local possui até quatro controles, tela única compartilhada ou tela dividida, e permite agarrar/carregar/arremessar jogadores em ambos os sentidos, inclusive o Link original. O protótipo online usa sessão por relay Anchor, snapshots de posição, pose esquelética e equipamento básico, seleção determinística de até quatro participantes e proteção da fila contra pacotes antigos após reconexão. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge nos hooks `OnGameFrameUpdate` e `OnPlayerUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável. O protótipo online agora possui sessão, cliente do relay Anchor e snapshots de personagens, mas ainda não foi validado entre duas instâncias do jogo e não deve ser anunciado como multiplayer online funcional. As poses recebidas já incluem 24 rotações de esqueleto e dados básicos de aparência/equipamento. O primeiro teste visual também oferece seleção de túnica. Foi iniciado um sistema de montagem modular com 18 slots, peças oriundas de esqueletos do jogo, pontos de encaixe no rig do Link, compatibilidade de idade e cálculo de escala/translação/rotação a partir de bounds e âncoras.
 
 ## Recursos do núcleo independente
 
@@ -22,6 +22,7 @@ Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo
 - Simulador independente de movimento local, com direção relativa à câmera, aceleração/desaceleração e estados de carregamento/arremesso respeitados.
 - Adaptador de movimento para Shipwright: converte stick/câmera em velocidade e yaw para `Actor_MoveXZGravity`; colisão e gravidade continuam pertencendo ao engine.
 - Avatares locais usam ciclos nativos de idle, caminhada e corrida selecionados pelo tipo de modelo, com transição curta; ações de salto, queda e aterrissagem ainda estão pendentes.
+- Base independente de montagem modular de personagem: 18 slots de peças, fragmentos de malha por membro de esqueleto de origem, pontos de encaixe no rig do Link, compatibilidade criança/adulto e cálculo de encaixe proporcional com alinhamento de âncoras.
 - Ações de agarrar e arremessar acionadas pelos botões individuais no `PartyRuntime`; seleção automática do jogador local elegível mais próximo, incluindo o Link original como possível passageiro, respeitando alcance horizontal e diferença de altura entre pisos.
 - Validação de alcance, deslocamento e impulsos para evitar que valores NaN/infinito contaminem os estados de transporte ou arremesso.
 - Estado de carregamento sincronizado com o portador, deslocamento à frente do personagem e limpeza de vínculos quando um jogador desconecta.
@@ -42,7 +43,8 @@ Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo
 | Simulador de movimento independente por jogador | Implementado e testado como protótipo isolado; não conectado à física do jogo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
-| Customização visual por jogador | Seletor independente de túnica (equipada, Kokiri, Goron ou Zora); alteração limitada ao ciclo de renderização e aparência enviada no snapshot online |
+| Customização visual inicial | Seletor independente de túnica (equipada, Kokiri, Goron ou Zora); alteração limitada ao ciclo de renderização |
+| Núcleo de montagem modular | Estrutura de catálogo, 18 slots, fragmentos por membro, compatibilidade de idade e cálculo de encaixe automático implementados e cobertos por teste; conexão ao renderer, navegador de assets e sincronização online das peças ainda pendentes |
 | Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas e aprovadas na CI do núcleo, incluindo carregar/arremessar o Link |
 | Seleção de alvo e saneamento de vínculos | Implementados no núcleo; testes adicionados |
 | Limite vertical para agarrar | Implementado: alcance vertical máximo de 64 unidades no runtime |
@@ -68,7 +70,7 @@ Requisitos: CMake 3.16+ e compilador C++17.
     cmake --build build --config Release
     ctest --test-dir build --output-on-failure
 
-Os oito executáveis de teste mantêm as asserções ativas também em Release.
+Os nove executáveis de teste mantêm as asserções ativas também em Release.
 
 ## Limite da integração
 
