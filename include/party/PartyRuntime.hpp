@@ -10,10 +10,12 @@ struct PartyFrameResult {
     PlayerInputArray playerInputs{};
     std::uint8_t activePlayers = 0;
     std::optional<std::uint8_t> globalActionOwner{};
+    DisplayMode displayMode = DisplayMode::SplitScreen;
+    bool sharedCameraActive = false;
+    Viewport sharedViewport{};
+    CameraPose sharedCameraPose{};
 };
 
-// Owns the stateful local input/session/context pipeline. Call Tick exactly once
-// per game frame and keep this object alive for the lifetime of the local session.
 class PartyRuntime {
   public:
     template <typename ControlDeckType>
@@ -36,12 +38,23 @@ class PartyRuntime {
     PlayerContextRegistry& GetContexts();
     const PlayerContextRegistry& GetContexts() const;
 
+    void SetDisplayMode(DisplayMode mode);
+    DisplayMode GetDisplayMode() const;
+    const CameraRig& GetSharedCameraRig() const;
+    CameraPose GetSharedCameraPose() const;
+
     void Reset();
 
   private:
+    void UpdateSharedCamera(float deltaSeconds, const CameraRigSettings& settings);
+
     ShipwrightInputAdapter mInputAdapter{};
     LocalSession mSession{};
     PlayerContextRegistry mContexts{};
+    DisplayMode mDisplayMode = DisplayMode::SplitScreen;
+    CameraRig mSharedCamera{};
+    float mSharedCameraDistance = 260.0F;
+    Viewport mLastValidFullViewport{};
 };
 
 } // namespace party
