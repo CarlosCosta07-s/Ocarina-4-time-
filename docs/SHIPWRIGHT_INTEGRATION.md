@@ -1,6 +1,6 @@
 # Integração com Shipwright
 
-## Ciclo completo do núcleo 0.8.0
+## Ciclo do núcleo 0.9.0
 
 `party::PartyRuntime` agora reúne as etapas que antes precisavam ser conectadas manualmente: amostra o `LUS::ControlDeck` uma única vez por frame, processa o lobby e desconexões, traduz os inputs dos jogadores, sincroniza `PlayerContextRegistry` e atualiza os rigs de câmera.
 
@@ -38,7 +38,7 @@ O exemplo é uma integração proposta para o fork, não uma chamada já inserid
 
 ## Limite do ciclo
 
-`PartyRuntime` é a orquestração do núcleo, não o loop completo de gameplay do Shipwright. Ele não movimenta um ator de jogo, não cria cópias de Link e não substitui todas as leituras globais de `play->state.input[0]`. O `actorToken` nos contextos é apenas uma identidade opaca. As poses de câmera ainda precisam ser aplicadas a instâncias reais de `Camera`, e os viewports precisam ser usados pelo renderer. No modo de tela única, o renderer precisa compor a cena compartilhada apenas uma vez; no modo dividido, precisa fazer uma passagem por viewport/câmera.
+`PartyRuntime` é a orquestração do núcleo, não o loop completo de gameplay do Shipwright. A função `UpdatePlayerMovement` oferece um simulador isolado de movimento relativo à câmera para testes de contexto, mas não movimenta um ator de jogo do Shipwright nem cria cópias de Link e não substitui todas as leituras globais de `play->state.input[0]`. O `actorToken` nos contextos é apenas uma identidade opaca. As poses de câmera ainda precisam ser aplicadas a instâncias reais de `Camera`, e os viewports precisam ser usados pelo renderer. No modo de tela única, o renderer precisa compor a cena compartilhada apenas uma vez; no modo dividido, precisa fazer uma passagem por viewport/câmera.
 
 ## Bloqueio estrutural do jogo
 
@@ -50,13 +50,14 @@ O `DummyPlayer` do Anchor é uma referência para inicialização visual/animaç
 
 1. Adicionar `PartyRuntime` ao subsistema do fork e chamar `Tick()` uma única vez por frame.
 2. Adicionar ao menu de configurações as opções Tela única e Tela dividida, ligando-as a `SetDisplayMode()` e persistindo a escolha.
-3. Implementar um ator cooperativo de teste com ciclo de vida próprio, sem tocar no ator principal, começando por um personagem sem inventário nem ações globais.
-4. Roteá-lo para a porta de controle de seu slot e validar movimento independente no mesmo cenário.
-5. Aplicar `CameraPose` a câmeras reais: uma câmera de grupo na tela única e uma câmera por jogador na tela dividida.
-6. Configurar viewport/scissor e composição no renderer para os dois modos.
-7. Separar colisão/atualização do segundo personagem dos caminhos globais do jogador principal.
-8. Migrar diálogos, pause, cutscenes, portas, itens únicos, checkpoints, troca de idade e save/load para uma política cooperativa explícita.
-9. Só então expandir e validar até quatro jogadores.
+3. Criar um ator cooperativo de teste com ciclo de vida próprio, sem tocar no ator principal e sem inventário/ações globais.
+4. Ligar o `PlayerFrameInput` ao controlador de movimento do ator de teste usando a física nativa do jogo; `UpdatePlayerMovement` serve apenas como referência de comportamento e não deve ser executado em paralelo com a física de Link.
+5. Roteá-lo para a porta de controle de seu slot e validar movimento independente no mesmo cenário.
+6. Aplicar `CameraPose` a câmeras reais: uma câmera de grupo na tela única e uma câmera por jogador na tela dividida.
+7. Configurar viewport/scissor e composição no renderer para os dois modos.
+8. Separar colisão/atualização do segundo personagem dos caminhos globais do jogador principal.
+9. Migrar diálogos, pause, cutscenes, portas, itens únicos, checkpoints, troca de idade e save/load para uma política cooperativa explícita.
+10. Só então expandir e validar até quatro jogadores.
 
 Não declarar multiplayer funcional até existir build integrada, atores jogáveis reais e teste manual com controles físicos.
 
