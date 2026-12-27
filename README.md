@@ -21,6 +21,7 @@ Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo
 - Câmeras independentes atualizadas a partir da entrada de cada jogador e convertidas para posição/alvo em espaço de mundo.
 - Simulador independente de movimento local, com direção relativa à câmera, aceleração/desaceleração e estados de carregamento/arremesso respeitados.
 - Adaptador de movimento para Shipwright: converte stick/câmera em velocidade e yaw para `Actor_MoveXZGravity`; colisão e gravidade continuam pertencendo ao engine.
+- Avatares locais usam ciclos nativos de idle, caminhada e corrida com transição curta; ações de salto, queda e aterrissagem ainda estão pendentes.
 - Ações de agarrar e arremessar acionadas pelos botões individuais no `PartyRuntime`; seleção automática do jogador local elegível mais próximo, incluindo o Link original como possível passageiro, respeitando alcance horizontal e diferença de altura entre pisos.
 - Validação de alcance, deslocamento e impulsos para evitar que valores NaN/infinito contaminem os estados de transporte ou arremesso.
 - Estado de carregamento sincronizado com o portador, deslocamento à frente do personagem e limpeza de vínculos quando um jogador desconecta.
