@@ -8,7 +8,7 @@ O núcleo C++17 já contém lobby, associação de controles, contextos de jogad
 - `PartyRuntimeBridge.cpp/.hpp`: conecta o `PartyRuntime` ao hook `GameInteractor::OnGameFrameUpdate`, lê `LUS::ControlDeck`, dimensão da janela e atualiza atores.
 - `CMakeLists.txt`: anexa os módulos do núcleo e adaptadores ao target `soh`.
 
-O ator auxiliar reaproveita o inicializador de modelo do Shipwright (`play->playerInit`) e usa `LinkAnimation_Update`, além de `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`. A movimentação e a colisão de cenário são executadas pelo engine. Ainda não existem estados independentes de inventário, combate, itens, diálogo ou cutscenes.
+O ator auxiliar reaproveita o inicializador de modelo do Shipwright (`play->playerInit`) e usa `LinkAnimation_Update`, além de `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`. A movimentação e a colisão de cenário são executadas pelo engine. Ainda não existem estados independentes de inventário, combate, itens, diálogo ou cutscenes. O callback `Destroy` desvincula o `actorToken` do contexto antes de a memória ser liberada; atualização e desenho também são interrompidos enquanto o Link original não estiver disponível.
 
 ## Incluir no fork Shipwright
 
