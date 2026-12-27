@@ -249,21 +249,34 @@ void UpdateOnlineRelay() {
             }
             std::sort(peers.begin(), peers.end());
             peers.erase(std::unique(peers.begin(), peers.end()), peers.end());
-            if (peers.size() > party::kMaxLocalPlayers - 1U) {
-                peers.resize(party::kMaxLocalPlayers - 1U);
+
+            // Preserve existing peer-to-player assignments when the relay broadcasts
+            // a roster update. Rebuilding every slot caused avatars to be discarded
+            // and recreated whenever an unrelated player joined or left the room.
+            for (std::uint8_t playerId = 1U; playerId < party::kMaxLocalPlayers; ++playerId) {
+                const std::uint32_t currentPeerId = sRemotePeerIds[playerId];
+                if (currentPeerId != 0U &&
+                    std::find(peers.begin(), peers.end(), currentPeerId) == peers.end()) {
+                    online.RemoveRemotePlayer(playerId, currentPeerId);
+                    sRemotePeerIds[playerId] = 0U;
+                }
             }
 
-            for (std::uint8_t playerId = 1U; playerId < party::kMaxLocalPlayers; ++playerId) {
-                if (sRemotePeerIds[playerId] != 0U) {
-                    online.RemoveRemotePlayer(playerId, sRemotePeerIds[playerId]);
+            for (const std::uint32_t peerId : peers) {
+                if (std::find(sRemotePeerIds.begin() + 1, sRemotePeerIds.end(), peerId) !=
+                    sRemotePeerIds.end()) {
+                    continue;
                 }
-                sRemotePeerIds[playerId] = 0U;
-            }
-            for (std::size_t i = 0; i < peers.size(); ++i) {
-                const auto playerId = static_cast<std::uint8_t>(i + 1U);
-                const std::uint32_t peerId = peers[i];
-                if (online.RegisterRemotePlayer(playerId, peerId) == party::OnlineSessionResult::Success) {
-                    sRemotePeerIds[playerId] = peerId;
+
+                for (std::uint8_t playerId = 1U; playerId < party::kMaxLocalPlayers; ++playerId) {
+                    if (sRemotePeerIds[playerId] != 0U) {
+                        continue;
+                    }
+                    if (online.RegisterRemotePlayer(playerId, peerId) ==
+                        party::OnlineSessionResult::Success) {
+                        sRemotePeerIds[playerId] = peerId;
+                    }
+                    break;
                 }
             }
         } else if (type == "O4T_PLAYER_STATE" && gPlayState != nullptr) {
