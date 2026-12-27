@@ -1,0 +1,287 @@
+#include "CharacterAssetScanner.hpp"
+
+#include "soh/ResourceManagerHelpers.h"
+#include "soh/resource/type/Skeleton.h"
+#include "soh/resource/type/SkeletonLimb.h"
+#include "soh/resource/type/SohResourceType.h"
+
+#include <ship/resource/Resource.h>
+
+#include <algorithm>
+#include <cstdlib>
+#include <memory>
+#include <string>
+#include <utility>
+
+namespace Ocarina4Time {
+namespace {
+
+constexpr const char* kObjectResourceSearchMask = "objects/*";
+constexpr std::size_t kMaximumIndexedResources = 100000U;
+constexpr std::size_t kMaximumSkeletonCandidates = 1024U;
+constexpr std::size_t kMaximumLimbsPerSkeleton = 255U;
+
+CharacterAssetScanResult sCharacterAssetScanResult{};
+
+bool EndsWith(const std::string& value, const char* suffix) {
+    const std::string suffixValue(suffix);
+    return value.size() >= suffixValue.size() &&
+           value.compare(value.size() - suffixValue.size(), suffixValue.size(), suffixValue) == 0;
+}
+
+std::string NormalizeResourcePath(const char* rawPath) {
+    if (rawPath == nullptr) {
+        return {};
+    }
+
+    std::string path(rawPath);
+    constexpr const char* kOtrPrefix = "__OTR__";
+    if (path.compare(0U, 7U, kOtrPrefix) == 0) {
+        path.erase(0U, 7U);
+    }
+    return path;
+}
+
+std::string MakeDisplayName(const std::string& resourcePath) {
+    const std::size_t slash = resourcePath.find_last_of('/');
+    std::string name = slash == std::string::npos ? resourcePath : resourcePath.substr(slash + 1U);
+    if (EndsWith(name, "Skel")) {
+        name.resize(name.size() - 4U);
+    }
+    if (!name.empty() && name.front() == 'g') {
+        name.erase(name.begin());
+    }
+    return name.empty() ? resourcePath : name;
+}
+
+CharacterAssetSkeletonKind ConvertSkeletonKind(SOH::SkeletonType type) {
+    switch (type) {
+        case SOH::SkeletonType::Normal:
+            return CharacterAssetSkeletonKind::Normal;
+        case SOH::SkeletonType::Flex:
+            return CharacterAssetSkeletonKind::Flex;
+        case SOH::SkeletonType::Curve:
+            return CharacterAssetSkeletonKind::Curve;
+    }
+    return CharacterAssetSkeletonKind::Unknown;
+}
+
+CharacterAssetLimbKind ConvertLimbKind(SOH::LimbType type) {
+    switch (type) {
+        case SOH::LimbType::Standard:
+            return CharacterAssetLimbKind::Standard;
+        case SOH::LimbType::LOD:
+            return CharacterAssetLimbKind::Lod;
+        case SOH::LimbType::Skin:
+            return CharacterAssetLimbKind::Skin;
+        case SOH::LimbType::Curve:
+            return CharacterAssetLimbKind::Curve;
+        case SOH::LimbType::Invalid:
+        case SOH::LimbType::Legacy:
+        default:
+            return CharacterAssetLimbKind::Unsupported;
+    }
+}
+
+bool IsSkeletonResource(const std::shared_ptr<Ship::IResource>& resource) {
+    return resource != nullptr && resource->GetInitData() != nullptr &&
+           resource->GetInitData()->Type == static_cast<std::uint32_t>(SOH::ResourceType::SOH_Skeleton);
+}
+
+bool IsSkeletonLimbResource(const std::shared_ptr<Ship::IResource>& resource) {
+    return resource != nullptr && resource->GetInitData() != nullptr &&
+           resource->GetInitData()->Type == static_cast<std::uint32_t>(SOH::ResourceType::SOH_SkeletonLimb);
+}
+
+bool HasDisplayList(const SOH::SkeletonLimb& limb) {
+    switch (limb.limbType) {
+        case SOH::LimbType::Standard:
+            return !limb.dListPtr.empty();
+        case SOH::LimbType::LOD:
+        case SOH::LimbType::Curve:
+            return !limb.dListPtr.empty() || !limb.dList2Ptr.empty();
+        case SOH::LimbType::Skin:
+            if (limb.skinSegmentType == SOH::ZLimbSkinType::SkinType_DList) {
+                return !limb.skinDList.empty();
+            }
+            if (limb.skinSegmentType == SOH::ZLimbSkinType::SkinType_4) {
+                return !limb.skinDList2.empty();
+            }
+            return false;
+        case SOH::LimbType::Invalid:
+        case SOH::LimbType::Legacy:
+        default:
+            return false;
+    }
+}
+
+CharacterAssetLimb BuildLimbRecord(const std::string& limbPath,
+                                   std::uint16_t hookIndex,
+                                   const SOH::SkeletonLimb& limb) {
+    CharacterAssetLimb record{};
+    record.hookLimbIndex = hookIndex;
+    record.resourcePath = limbPath;
+    record.kind = ConvertLimbKind(limb.limbType);
+    record.hasDisplayList = HasDisplayList(limb);
+    record.requiresSkinning = limb.limbType == SOH::LimbType::Skin;
+
+    record.jointX = limb.transX;
+    record.jointY = limb.transY;
+    record.jointZ = limb.transZ;
+    return record;
+}
+
+bool IsLikelySkeletonPath(const std::string& path) {
+    // OOT character and creature rigs follow the resource naming convention
+    // g<Name>Skel. Non-skeleton objects are excluded before loading resources.
+    return path.rfind("objects/", 0U) == 0U && EndsWith(path, "Skel");
+}
+
+bool TryReadSkeleton(const std::string& path, CharacterAssetSkeleton& output) {
+    std::shared_ptr<Ship::IResource> resource = ResourceMgr_GetResourceByNameHandlingMQ(path.c_str());
+    if (!IsSkeletonResource(resource)) {
+        return false;
+    }
+
+    auto* skeleton = static_cast<SOH::Skeleton*>(resource.get());
+    if (skeleton->limbTable.empty() ||
+        skeleton->limbTable.size() > kMaximumLimbsPerSkeleton ||
+        skeleton->limbTable.size() > skeleton->limbCount) {
+        return false;
+    }
+
+    CharacterAssetSkeleton candidate{};
+    candidate.resourcePath = path;
+    candidate.displayName = MakeDisplayName(path);
+    candidate.skeletonKind = ConvertSkeletonKind(skeleton->type);
+    candidate.limbCount = static_cast<std::uint16_t>(
+        std::min<std::size_t>(skeleton->limbTable.size(), kMaximumLimbsPerSkeleton));
+
+    candidate.limbs.reserve(candidate.limbCount);
+    for (std::size_t limbIndex = 0U; limbIndex < skeleton->limbTable.size(); ++limbIndex) {
+        const std::string& limbPath = skeleton->limbTable[limbIndex];
+        std::shared_ptr<Ship::IResource> limbResource =
+            ResourceMgr_GetResourceByNameHandlingMQ(limbPath.c_str());
+        if (!IsSkeletonLimbResource(limbResource)) {
+            continue;
+        }
+
+        const auto* limb = static_cast<const SOH::SkeletonLimb*>(limbResource.get());
+        // Shipwright's limb draw hooks use a one-based index: root segment 0
+        // is passed to callbacks as limb 1.
+        const std::uint16_t hookIndex = static_cast<std::uint16_t>(limbIndex + 1U);
+        CharacterAssetLimb record = BuildLimbRecord(limbPath, hookIndex, *limb);
+        if (record.hasDisplayList && !record.requiresSkinning) {
+            ++candidate.drawableLimbCount;
+        } else if (record.hasDisplayList && record.requiresSkinning) {
+            ++candidate.skinnedLimbCount;
+        }
+        candidate.limbs.push_back(std::move(record));
+    }
+
+    // Keep rigs that contain at least one rigid display-list limb. Pure
+    // effect/skin/unsupported rigs need a separate renderer and aren't offered
+    // as immediate donor parts.
+    if (candidate.drawableLimbCount == 0U) {
+        return false;
+    }
+
+    output = std::move(candidate);
+    return true;
+}
+
+void FreeListedFiles(char** files, int count) {
+    if (files == nullptr) {
+        return;
+    }
+    for (int i = 0; i < count; ++i) {
+        std::free(files[i]);
+    }
+    std::free(files);
+}
+
+} // namespace
+
+void ScanCharacterAssetLibrary() {
+    CharacterAssetScanResult scan{};
+    int fileCount = 0;
+    char** files = ResourceMgr_ListFiles(kObjectResourceSearchMask, &fileCount);
+    if (files == nullptr || fileCount <= 0 ||
+        static_cast<std::size_t>(fileCount) > kMaximumIndexedResources) {
+        FreeListedFiles(files, std::max(fileCount, 0));
+        scan.scanned = true;
+        scan.statusMessage = "Could not read a valid objects resource index.";
+        sCharacterAssetScanResult = std::move(scan);
+        return;
+    }
+
+    scan.examinedResourceCount = static_cast<std::size_t>(fileCount);
+    for (int index = 0; index < fileCount; ++index) {
+        const std::string path = NormalizeResourcePath(files[index]);
+        if (!IsLikelySkeletonPath(path)) {
+            continue;
+        }
+
+        CharacterAssetSkeleton skeleton{};
+        if (!TryReadSkeleton(path, skeleton)) {
+            ++scan.rejectedSkeletonCount;
+            continue;
+        }
+
+        scan.skeletons.push_back(std::move(skeleton));
+        if (scan.skeletons.size() >= kMaximumSkeletonCandidates) {
+            scan.truncated = true;
+            break;
+        }
+    }
+    FreeListedFiles(files, fileCount);
+
+    std::sort(scan.skeletons.begin(), scan.skeletons.end(),
+              [](const CharacterAssetSkeleton& left, const CharacterAssetSkeleton& right) {
+                  if (left.displayName != right.displayName) {
+                      return left.displayName < right.displayName;
+                  }
+                  return left.resourcePath < right.resourcePath;
+              });
+    scan.scanned = true;
+    scan.statusMessage = scan.skeletons.empty()
+                             ? "No compatible articulated character skeletons were found."
+                             : "Character skeleton scan completed.";
+    sCharacterAssetScanResult = std::move(scan);
+}
+
+const CharacterAssetScanResult& GetCharacterAssetScanResult() {
+    return sCharacterAssetScanResult;
+}
+
+const char* GetCharacterAssetSkeletonKindName(CharacterAssetSkeletonKind kind) {
+    switch (kind) {
+        case CharacterAssetSkeletonKind::Normal:
+            return "Normal";
+        case CharacterAssetSkeletonKind::Flex:
+            return "Flexible";
+        case CharacterAssetSkeletonKind::Curve:
+            return "Curve";
+        case CharacterAssetSkeletonKind::Unknown:
+        default:
+            return "Unknown";
+    }
+}
+
+const char* GetCharacterAssetLimbKindName(CharacterAssetLimbKind kind) {
+    switch (kind) {
+        case CharacterAssetLimbKind::Standard:
+            return "Rigid";
+        case CharacterAssetLimbKind::Lod:
+            return "LOD";
+        case CharacterAssetLimbKind::Skin:
+            return "Skinned";
+        case CharacterAssetLimbKind::Curve:
+            return "Curve";
+        case CharacterAssetLimbKind::Unsupported:
+        default:
+            return "Unsupported";
+    }
+}
+
+} // namespace Ocarina4Time
