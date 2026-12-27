@@ -82,6 +82,16 @@ const CharacterAssetScanResult& GetCharacterAssetScanResult();
 // Creates one calibrated catalogue entry from a rigid, completely measured limb.
 // The target bounds and anchors are explicit: the scanner never guesses which
 // source limb corresponds to a Link body slot.
+bool AppendCharacterAssetLimbToPart(
+    const CharacterAssetSkeleton& skeleton,
+    const CharacterAssetLimb& sourceLimb,
+    party::CharacterAttachmentPoint targetAttachment,
+    const party::CharacterBounds& targetBounds,
+    const party::Vec3& sourceAnchor,
+    const party::Vec3& targetAnchor,
+    const party::Vec3& rotationOffsetRadians,
+    party::CharacterPartDefinition& definition);
+
 bool BuildCharacterPartDefinitionFromLimb(
     const CharacterAssetSkeleton& skeleton,
     const CharacterAssetLimb& sourceLimb,
