@@ -1,8 +1,8 @@
 # Integração com Shipwright
 
-## Ponte de entrada disponível
+## Ponte de entrada e lobby disponível
 
-A versão 0.3.0 adiciona uma ponte para as quatro portas lógicas do libultraship. A camada coleta os campos compatíveis com `OSContPad`, encontra os botões recém-pressionados e cria um `PlayerFrameInput` independente por jogador ativo. Veja [INPUT_PIPELINE.md](INPUT_PIPELINE.md).
+A versão 0.4.0 lê as quatro portas do libultraship, detecta pressionamentos por borda, permite entrar com Start e remove jogadores quando o controle desconecta. A ponte cria um `PlayerFrameInput` independente por slot. Veja [INPUT_PIPELINE.md](INPUT_PIPELINE.md).
 
 ## Bloqueio estrutural do jogo
 
@@ -23,7 +23,7 @@ Criar três atores extras sem contexto de jogador faria personagens compartilhar
 
 ## Ordem recomendada
 
-- A — Testar a ponte com dois controles e visualizar os eventos separados por slot.
+- A — Validar a entrada com dois controles e eventos de lobby separados por slot.
 - B — Construir dois contextos locais de personagem sem split-screen.
 - C — Ligar duas câmeras e duas regiões de renderização.
 - D — Resolver campanha cooperativa e eventos globais.
