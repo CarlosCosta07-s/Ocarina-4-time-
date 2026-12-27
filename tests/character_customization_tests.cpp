@@ -22,6 +22,7 @@ party::CharacterPartDefinition MakeHeadPart(std::uint16_t id = 101U) {
     mesh.sourceBounds.maximum = {20.0F, 30.0F, 18.0F};
     mesh.targetBounds.minimum = {-15.0F, -22.0F, -14.0F};
     mesh.targetBounds.maximum = {15.0F, 22.0F, 14.0F};
+    mesh.replaceTargetLimb = true;
     mesh.sourceModelName = "object_goron";
     mesh.sourceSkeletonPath = "objects/object_goron/gGoronSkel";
     mesh.sourceDisplayListPath = "objects/object_goron/gGoronHeadDL";
@@ -74,6 +75,7 @@ int main() {
     secondDonor.sourceModelName = "object_gerudo";
     secondDonor.sourceSkeletonPath = "objects/object_gerudo/gGerudoSkel";
     secondDonor.targetAttachment = CharacterAttachmentPoint::LeftShoulder;
+    secondDonor.replaceTargetLimb = false;
     secondDonor.sourceDisplayListPath = "objects/object_gerudo/gGerudoShoulderDL";
     secondDonor.secondaryDisplayListPath.clear();
     compositePart.displayName = "Composite armour";
@@ -90,6 +92,7 @@ int main() {
     assert(compositeAssembly.meshes[0].sourceSkeletonPath !=
            compositeAssembly.meshes[1].sourceSkeletonPath);
     assert(compositeAssembly.meshes[1].sourceModelName == "object_gerudo");
+    assert(!compositeAssembly.meshes[1].replaceTargetLimb);
     assert(compositeAssembly.meshes[1].sourceDisplayListPath ==
            "objects/object_gerudo/gGerudoShoulderDL");
 
@@ -160,7 +163,8 @@ int main() {
     nonFinite.sourceAnchor.x = std::numeric_limits<float>::quiet_NaN();
     assert(!ComputeCharacterFitTransform(nonFinite, fit));
 
-    CharacterPartDefinition invalidDefinition = MakeHeadPart(102U);
+    CharacterPartDefinition invalidDefinition = MakeHeadPart(105U);
+    invalidDefinition.meshes[0].sourceSkeletonPath.clear();
     invalidDefinition.sourceSkeletonPath.clear();
     assert(!catalog.RegisterPart(invalidDefinition));
 
