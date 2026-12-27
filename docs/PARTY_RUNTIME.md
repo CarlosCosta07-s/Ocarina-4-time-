@@ -22,7 +22,7 @@ O adaptador lê `GetPads()` e `GetControllerBits()` do ControlDeck. O núcleo pe
 2. Entrada de novos jogadores por Start e remoção de portas desconectadas.
 3. Conversão dos snapshots em `PlayerFrameInput` por slot.
 4. Sincronização de `PlayerContextRegistry` e viewports.
-5. Processamento de agarrar/arremessar, escolha do alvo elegível mais próximo dentro dos limites horizontal/vertical, atualização do passageiro e saneamento de vínculos inválidos.
+5. Processamento de agarrar/arremessar, escolha do alvo elegível mais próximo dentro dos limites horizontal/vertical, atualização do passageiro e saneamento de vínculos inválidos. Todos os jogadores locais podem ser passageiros, inclusive o Link original na porta 0.
 6. Atualização dos rigs de câmera individuais e, quando necessário, da câmera compartilhada.
 7. Retorno dos eventos de sessão, inputs, quantidade de jogadores e proprietário das ações globais.
 
@@ -57,5 +57,5 @@ A API de seleção está implementada no núcleo. O item visual no menu de confi
 - O objeto `PartyRuntime` deve persistir entre frames.
 - A saída de janela minimizada preserva o último viewport válido, mas não suspende lobby, inputs ou câmeras.
 - Valores não finitos de alcance, deslocamento ou impulso são rejeitados; tempos não finitos não avançam a simulação isolada.
-- O runtime processa somente o estado lógico de agarrar/carregar/arremessar; a integração do Shipwright aplica o posicionamento e o impulso aos atores e delega colisão/gravidade ao engine.
+- O runtime processa somente o estado lógico de agarrar/carregar/arremessar. O adaptador aplica o posicionamento e o impulso aos avatares secundários; um hook pós-atualização aplica os mesmos estados ao ator original de Link quando ele é carregado/arremessado. A gravidade e a colisão durante o voo continuam sob responsabilidade do engine.
 - O runtime não cria atores do Shipwright nem aplica câmera ao renderer. Essas são etapas de integração posteriores.
