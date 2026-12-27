@@ -8,7 +8,7 @@ Estado: protótipo de transporte e presença online integrado ao núcleo e ao br
 - Cada sessão Ocarina 4 Time usa o identificador de sala \`o4t-<código>\`, isolando seus pacotes das salas comuns do Anchor.
 - O host padrão configurado é \`anchor.hm64.org:43383\`; os campos de host e porta são configuráveis. A disponibilidade atual do serviço público precisa ser verificada no teste real.
 - A primeira implementação suporta um Link por instância do jogo e até quatro instâncias/participantes na mesma sala. Ao ativar online, as portas locais 1–3 são reservadas para participantes remotos; multiplayer local misturado com jogadores online ainda não está suportado.
-- O relay pode ser substituído por uma instância Anchor compatível. Não é necessário criar um servidor dedicado para cada partida.
+- O cliente anuncia a versão de protocolo `o4t-proto-2` junto ao hash do Shipwright; o filtro de compatibilidade do Anchor impede que builds com protocolos diferentes troquem snapshots. O relay pode ser substituído por uma instância Anchor compatível. Não é necessário criar um servidor dedicado para cada partida.
 
 ## Configuração experimental
 
