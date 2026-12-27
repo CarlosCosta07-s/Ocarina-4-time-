@@ -18,7 +18,7 @@
 namespace Ocarina4Time {
 namespace {
 
-constexpr const char* kObjectResourceSearchMask = "objects/*";
+constexpr const char* kObjectResourceSearchMasks[] = {"objects/*", "alt/objects/*"};
 constexpr std::size_t kMaximumIndexedResources = 100000U;
 constexpr std::size_t kMaximumSkeletonCandidates = 1024U;
 constexpr std::size_t kMaximumStaticMeshCandidates = 4096U;
@@ -72,15 +72,8 @@ std::string MakeStaticMeshDisplayName(const std::string& resourcePath) {
 }
 
 std::string GetObjectFolder(const std::string& resourcePath) {
-    const std::size_t firstSlash = resourcePath.find('/');
-    if (firstSlash == std::string::npos) {
-        return {};
-    }
-    const std::size_t secondSlash = resourcePath.find('/', firstSlash + 1U);
-    if (secondSlash == std::string::npos) {
-        return resourcePath;
-    }
-    return resourcePath.substr(0U, secondSlash);
+    const std::size_t slash = resourcePath.find_last_of('/');
+    return slash == std::string::npos ? std::string{} : resourcePath.substr(0U, slash);
 }
 
 CharacterAssetSkeletonKind ConvertSkeletonKind(SOH::SkeletonType type) {
@@ -185,11 +178,12 @@ CharacterAssetLimb BuildLimbRecord(const std::string& limbPath,
 bool IsLikelySkeletonPath(const std::string& path) {
     // OOT character and creature rigs follow the resource naming convention
     // g<Name>Skel. Non-skeleton objects are excluded before loading resources.
-    return path.rfind("objects/", 0U) == 0U && EndsWith(path, "Skel");
+    return (path.rfind("objects/", 0U) == 0U || path.rfind("alt/objects/", 0U) == 0U) &&
+           EndsWith(path, "Skel");
 }
 
 bool IsLikelyStaticDisplayListPath(const std::string& path) {
-    return path.rfind("objects/", 0U) == 0U &&
+    return (path.rfind("objects/", 0U) == 0U || path.rfind("alt/objects/", 0U) == 0U) &&
            (EndsWith(path, "DL") || EndsWith(path, "DList"));
 }
 
@@ -293,20 +287,48 @@ void FreeListedFiles(char** files, int count) {
 
 void ScanCharacterAssetLibrary() {
     CharacterAssetScanResult scan{};
-    int fileCount = 0;
-    char** files = ResourceMgr_ListFiles(kObjectResourceSearchMask, &fileCount);
-    if (files == nullptr || fileCount <= 0 ||
-        static_cast<std::size_t>(fileCount) > kMaximumIndexedResources) {
-        FreeListedFiles(files, std::max(fileCount, 0));
+    std::vector<std::string> resourcePaths{};
+    resourcePaths.reserve(4096U);
+    bool readAnyIndex = false;
+
+    for (const char* searchMask : kObjectResourceSearchMasks) {
+        int fileCount = 0;
+        char** files = ResourceMgr_ListFiles(searchMask, &fileCount);
+        if (files == nullptr || fileCount <= 0) {
+            FreeListedFiles(files, std::max(fileCount, 0));
+            continue;
+        }
+
+        readAnyIndex = true;
+        for (int index = 0; index < fileCount; ++index) {
+            const std::string path = NormalizeResourcePath(files[index]);
+            if (!path.empty()) {
+                resourcePaths.push_back(path);
+            }
+            if (resourcePaths.size() >= kMaximumIndexedResources) {
+                scan.truncated = true;
+                break;
+            }
+        }
+        FreeListedFiles(files, fileCount);
+
+        if (resourcePaths.size() >= kMaximumIndexedResources) {
+            break;
+        }
+    }
+
+    if (!readAnyIndex || resourcePaths.empty()) {
         scan.scanned = true;
         scan.statusMessage = "Could not read a valid objects resource index.";
         sCharacterAssetScanResult = std::move(scan);
         return;
     }
 
-    scan.examinedResourceCount = static_cast<std::size_t>(fileCount);
-    for (int index = 0; index < fileCount; ++index) {
-        const std::string path = NormalizeResourcePath(files[index]);
+    std::sort(resourcePaths.begin(), resourcePaths.end());
+    resourcePaths.erase(std::unique(resourcePaths.begin(), resourcePaths.end()), resourcePaths.end());
+    scan.examinedResourceCount = resourcePaths.size();
+
+    for (const std::string& path : resourcePaths) {
         if (IsLikelySkeletonPath(path)) {
             if (scan.skeletons.size() >= kMaximumSkeletonCandidates) {
                 scan.truncated = true;
@@ -337,7 +359,6 @@ void ScanCharacterAssetLibrary() {
             break;
         }
     }
-    FreeListedFiles(files, fileCount);
 
     std::sort(scan.skeletons.begin(), scan.skeletons.end(),
               [](const CharacterAssetSkeleton& left, const CharacterAssetSkeleton& right) {
