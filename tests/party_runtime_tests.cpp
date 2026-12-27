@@ -216,5 +216,40 @@ int main() {
     assert(runtime.GetContexts().Get(2U)->player.motion == PlayerMotion::Free);
     assert(!runtime.GetContexts().Get(2U)->player.carriedBy.has_value());
 
+    // Online snapshots merge into the same player-context registry while
+    // the three secondary local controller ports are reserved for remote peers.
+    runtime.Reset();
+    assert(runtime.GetOnlineSession().OpenRoom("TEST-ROOM", 100U, 0U) == OnlineSessionResult::Success);
+    assert(runtime.GetOnlineSession().RegisterRemotePlayer(1U, 200U) == OnlineSessionResult::Success);
+
+    OnlinePlayerSnapshot remoteSnapshot{};
+    remoteSnapshot.peerId = 200U;
+    remoteSnapshot.playerId = 1U;
+    remoteSnapshot.sequence = 1U;
+    remoteSnapshot.sceneId = 7U;
+    remoteSnapshot.roomId = 2;
+    remoteSnapshot.player.position = {25.0F, 10.0F, 40.0F};
+    remoteSnapshot.player.facingZ = 1.0F;
+    assert(runtime.GetOnlineSession().ApplyRemoteSnapshot(remoteSnapshot, 1000U) ==
+           OnlineSessionResult::Success);
+
+    deck.connectedPorts = 0x0FU;
+    deck.pads[0].button = 0U;
+    deck.pads[1].button = 0x1000U;
+    deck.pads[2].button = 0x1000U;
+    deck.pads[3].button = 0x1000U;
+    const PartyFrameResult onlineFrame = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(onlineFrame.activePlayers == 2U);
+    assert(runtime.GetSession().GetPlayerCount() == 1U);
+    const PlayerContext* remoteContext = runtime.GetContexts().Get(1U);
+    assert(remoteContext != nullptr && remoteContext->remote);
+    assert(remoteContext->player.position.x == 25.0F);
+    assert(remoteContext->player.position.y == 10.0F);
+    assert(remoteContext->controllerPort == 0xFFU);
+
+    runtime.Reset();
+    assert(!runtime.GetOnlineSession().IsInRoom());
+    assert(runtime.GetContexts().GetActiveCount() == 0U);
+
     return 0;
 }
