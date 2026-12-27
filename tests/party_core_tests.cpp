@@ -65,6 +65,20 @@ int main() {
     player1.id = 1;
     player1.position = {0.5F, 0.0F, 0.0F};
 
+    InteractionRules verticalRules{};
+    verticalRules.grabRange = 80.0F;
+    verticalRules.grabVerticalRange = 64.0F;
+    PlayerState highPlayer = player1;
+    highPlayer.position.y = 90.0F;
+    std::vector<PlayerState> separatedByFloor = {player0, highPlayer};
+    assert(!TryGrab(separatedByFloor, 0, 1, verticalRules));
+    assert(separatedByFloor[0].motion == PlayerMotion::Free);
+    assert(separatedByFloor[1].motion == PlayerMotion::Free);
+
+    InteractionRules invalidRangeRules = verticalRules;
+    invalidRangeRules.grabRange = std::nanf("");
+    assert(!TryGrab(separatedByFloor, 0, 1, invalidRangeRules));
+
     std::vector<PlayerState> players = {player0, player1};
     assert(TryGrab(players, 0, 1));
     assert(players[0].carrying == 1);
