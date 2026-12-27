@@ -79,6 +79,9 @@ struct CharacterFitTransform {
 struct CharacterPartMeshFragment {
     // Uses the same one-based limb index passed to Shipwright's limb draw hook.
     std::uint16_t sourceLimbIndex = 0U;
+    // A composite part may source each mesh fragment from a different donor rig.
+    std::string sourceModelName{};
+    std::string sourceSkeletonPath{};
     CharacterAttachmentPoint targetAttachment = CharacterAttachmentPoint::Head;
     CharacterBounds sourceBounds{};
     CharacterBounds targetBounds{};
@@ -110,6 +113,7 @@ struct ResolvedCharacterMesh {
     std::uint16_t partId = kNoCharacterPart;
     CharacterPartSlot slot = CharacterPartSlot::Head;
     CharacterAttachmentPoint targetAttachment = CharacterAttachmentPoint::Head;
+    std::string sourceModelName{};
     std::string sourceSkeletonPath{};
     std::uint16_t sourceLimbIndex = 0U;
     std::string sourceDisplayListPath{};
