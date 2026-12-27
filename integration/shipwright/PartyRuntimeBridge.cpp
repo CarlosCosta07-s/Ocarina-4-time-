@@ -579,6 +579,14 @@ void RegisterHooks() {
 } // namespace
 
 void RegisterPartyRuntimeBridge() {
+    // ShipInit::Init is also invoked when the menu edits one of this bridge's
+    // CVars. Keep hook registration idempotent to avoid accumulating duplicate
+    // frame/player callbacks after changing settings at runtime.
+    static bool hooksRegistered = false;
+    if (hooksRegistered) {
+        return;
+    }
+    hooksRegistered = true;
     RegisterHooks();
 }
 
