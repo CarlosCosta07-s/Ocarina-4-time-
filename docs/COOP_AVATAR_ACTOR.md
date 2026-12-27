@@ -28,13 +28,13 @@ Os IDs são fixos por porta: jogador 0 = porta 0, jogador 1 = porta 1 e assim po
 
 ## Contrato de integração
 
-O fork deve incluir `CoopAvatarActor.cpp` e `PartyRuntimeBridge.cpp` no target de código C++ do Shipwright, além do núcleo `ocarina_4_time_core`. O bridge já registra e chama automaticamente:
+O fork deve incluir `integration/shipwright` pelo `CMakeLists.txt` raiz do Shipwright, depois de `add_subdirectory(soh)`:
 
-```cpp
-Ocarina4Time::CoopAvatarActor_Sync(play, partyRuntime);
+```cmake
+add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
 ```
 
-O callback do bridge ocorre uma vez por frame na thread principal do jogo, no hook `OnGameFrameUpdate`, depois da atualização atual. Os avatares recebem o input no update de atores seguinte. Ela gerencia somente jogadores secundários (IDs 1–3). O ID 0 continua sendo o Link original. Para cada jogador ativo, registra o ator se necessário, cria-o ao lado do Link, entrega seu input e yaw de câmera e publica a posição/velocidade do ator no contexto do núcleo. Quando o slot deixa de estar ativo, o ator auxiliar é morto.
+O `CMakeLists.txt` desse diretório anexa o núcleo e os dois adaptadores ao target `soh`. O bridge registra e chama automaticamente `PartyRuntime::Tick()` e `CoopAvatarActor_Sync()` uma vez por frame na thread principal do jogo, pelo hook `OnGameFrameUpdate`, depois da atualização atual. Os avatares recebem o input no update de atores seguinte. Ela gerencia somente jogadores secundários (IDs 1–3). O ID 0 continua sendo o Link original. Para cada jogador ativo, registra o ator se necessário, cria-o ao lado do Link, entrega seu input e yaw de câmera e publica a posição/velocidade do ator no contexto do núcleo. Quando o slot deixa de estar ativo, o ator auxiliar é morto.
 
 O repositório principal ainda não contém um ponto de chamada automático dentro do loop do Shipwright.
 
