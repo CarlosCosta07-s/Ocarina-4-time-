@@ -2,7 +2,7 @@
 
 Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
 
-> Estado atual: núcleo experimental 0.11.1. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge no hook `OnGameFrameUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável.
+> Estado atual: núcleo experimental 0.12.0. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge no hook `OnGameFrameUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável.
 
 ## Recursos do núcleo independente
 
@@ -21,7 +21,9 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 - Câmeras independentes atualizadas a partir da entrada de cada jogador e convertidas para posição/alvo em espaço de mundo.
 - Simulador independente de movimento local, com direção relativa à câmera, aceleração/desaceleração e estados de carregamento/arremesso respeitados.
 - Adaptador de movimento para Shipwright: converte stick/câmera em velocidade e yaw para `Actor_MoveXZGravity`; colisão e gravidade continuam pertencendo ao engine.
-- Agarrar, carregar e arremessar sem dano no núcleo de festa.
+- Ações de agarrar e arremessar acionadas pelos botões individuais no `PartyRuntime`; seleção automática do jogador secundário elegível mais próximo.
+- Estado de carregamento sincronizado com o portador, deslocamento à frente do personagem e limpeza de vínculos quando um jogador desconecta.
+- Arremesso convertido para impulso na escala de mundo de Ocarina of Time; gravidade e colisão continuam no engine.
 
 ## Estado da integração com o jogo
 
@@ -38,6 +40,9 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 | Simulador de movimento independente por jogador | Implementado e testado como protótipo isolado; não conectado à física do jogo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
+| Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas e cobertas por teste de runtime |
+| Seleção de alvo e saneamento de vínculos | Implementados no núcleo; cobertos por testes |
+| Transporte e arremesso no ator Shipwright | Adaptador experimental adicionado; precisa de build e teste in-game |
 | Poses independentes de câmera | Implementadas e testadas no núcleo |
 | Viewports 1–4 | Implementados e testados no núcleo |
 | Hook de ciclo de frame do PartyRuntime | Código adicionado em `integration/shipwright/PartyRuntimeBridge.cpp`; ainda não compilado no fork |
@@ -63,7 +68,7 @@ Os sete executáveis de teste mantêm as asserções ativas também em Release.
 
 ## Limite da integração
 
-O núcleo organiza dados para um personagem por jogador; o código de integração experimental agora contém o ator auxiliar e um bridge que lê controles, janela, CVars e atualiza o runtime no hook de frame. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token de ator é apenas uma identidade opaca; não possui o ator. O callback de destruição limpa o vínculo antes de o engine liberar a memória do ator. O simulador de movimento 0.9.0 também é apenas uma base de teste e não substitui a física/colisão do jogo. No modo cooperativo, a porta 0 é registrada automaticamente sem consumir Start (preservando o pause original); as portas 1–3 entram com Start e seus IDs não são compactados.
+O núcleo organiza dados para um personagem por jogador; o runtime agora processa agarrar/carregar/arremessar, e o código de integração experimental aplica os estados aos avatares secundários por meio do bridge que lê controles, janela, CVars e atualiza o runtime no hook de frame. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token de ator é apenas uma identidade opaca; não possui o ator. O callback de destruição limpa o vínculo antes de o engine liberar a memória do ator. O simulador de movimento 0.9.0 também é apenas uma base de teste e não substitui a física/colisão do jogo. No modo cooperativo, a porta 0 é registrada automaticamente sem consumir Start (preservando o pause original); as portas 1–3 entram com Start e seus IDs não são compactados.
 
 Consulte docs/INPUT_PIPELINE.md, docs/PARTY_RUNTIME.md, docs/DISPLAY_MODES.md, docs/PLAYER_CONTEXTS.md, docs/PLAYER_MOVEMENT.md, docs/UPSTREAM_ARCHITECTURE.md, docs/COOP_AVATAR_ACTOR.md e docs/SHIPWRIGHT_INTEGRATION.md.
 
@@ -82,7 +87,7 @@ Esse subdiretório anexa o núcleo e os adaptadores ao target `soh` sem precisar
 - O single-player original deve permanecer inalterado quando a sessão local estiver desligada.
 - Cada jogador recebe entrada, estado, câmera e viewport próprios.
 - Ações globais de campanha têm um único proprietário ativo para evitar execução duplicada.
-- O PvP é opcional; agarrar/arremessar não causa dano nem altera vida.
+- O PvP é opcional; agarrar/arremessar não causa dano nem altera vida. Na integração experimental atual, o Link original (jogador 0) pode carregar jogadores secundários, mas não pode ser carregado; os jogadores secundários podem carregar uns aos outros.
 - Nenhuma ROM, arquivo extraído ou asset protegido será incluído neste repositório.
 
 ## Referências
