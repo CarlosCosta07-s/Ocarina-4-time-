@@ -24,7 +24,7 @@ O `PartyRuntime` agora consome `grabPressed` e `tossPressed` de cada porta. Ao a
 
 O arremesso gera um impulso horizontal na direção para a qual o portador está virado e um impulso vertical. O adaptador converte esses valores para a escala por frame usada pelo ator do Shipwright; depois disso, `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo` resolvem o movimento e a colisão. Ao detectar o chão, o estado volta a `Free`. O núcleo não usa seu simulador simplificado de piso para substituir colisões do cenário.
 
-Quando o portador ou o passageiro sai da sessão, `SanitizeInteractions` remove os vínculos pendentes e libera o jogador restante. O Link original (jogador 0) e os jogadores secundários podem carregar uns aos outros no modo local. O bridge aplica o estado de passageiro ao Link por um hook `OnPlayerUpdate`, depois da atualização nativa do jogador; o ator auxiliar mantém seu próprio callback de transporte. Essa mudança foi coberta no núcleo, mas o hook do ator principal ainda precisa ser compilado e testado no fork. Não há dano, perda de vida ou combate nesta mecânica.
+Quando o portador ou o passageiro sai da sessão, `SanitizeInteractions` remove os vínculos pendentes e libera o jogador restante. O Link original (jogador 0) e os jogadores secundários podem carregar uns aos outros no modo local. O bridge aplica o estado de passageiro ao Link por um hook `OnPlayerUpdate`, depois da atualização nativa do jogador; o ator auxiliar mantém seu próprio callback de transporte. Essa mudança foi coberta no núcleo. O ator principal salva e restaura o valor de gravidade que o engine usava antes do transporte; o hook ainda precisa ser compilado e testado no fork. Não há dano, perda de vida ou combate nesta mecânica.
 
 ## Hook do runtime
 
