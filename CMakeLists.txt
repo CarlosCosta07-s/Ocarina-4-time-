@@ -9,6 +9,7 @@ add_library(ocarina_4_time_core
     src/SplitScreen.cpp
     src/PartyInteraction.cpp
     src/LocalSession.cpp
+    src/OnlineSession.cpp
     src/CameraRig.cpp
     src/InputBridge.cpp
     src/PlayerContext.cpp
@@ -49,6 +50,9 @@ if(PARTY_BUILD_TESTS)
     add_executable(shipwright_movement_adapter_tests tests/shipwright_movement_adapter_tests.cpp)
     target_link_libraries(shipwright_movement_adapter_tests PRIVATE ocarina_4_time_core)
 
+    add_executable(online_session_tests tests/online_session_tests.cpp)
+    target_link_libraries(online_session_tests PRIVATE ocarina_4_time_core)
+
     if(MSVC)
         target_compile_options(party_core_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
         target_compile_options(input_bridge_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
@@ -57,6 +61,7 @@ if(PARTY_BUILD_TESTS)
         target_compile_options(party_runtime_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
         target_compile_options(player_movement_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
         target_compile_options(shipwright_movement_adapter_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
+        target_compile_options(online_session_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
     else()
         target_compile_options(party_core_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
         target_compile_options(input_bridge_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
@@ -65,6 +70,7 @@ if(PARTY_BUILD_TESTS)
         target_compile_options(party_runtime_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
         target_compile_options(player_movement_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
         target_compile_options(shipwright_movement_adapter_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
+        target_compile_options(online_session_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
     endif()
 
     add_test(NAME party_core_tests COMMAND party_core_tests)
@@ -74,4 +80,5 @@ if(PARTY_BUILD_TESTS)
     add_test(NAME party_runtime_tests COMMAND party_runtime_tests)
     add_test(NAME player_movement_tests COMMAND player_movement_tests)
     add_test(NAME shipwright_movement_adapter_tests COMMAND shipwright_movement_adapter_tests)
+    add_test(NAME online_session_tests COMMAND online_session_tests)
 endif()
