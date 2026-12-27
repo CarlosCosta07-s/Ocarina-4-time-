@@ -53,7 +53,7 @@ std::string sOnlinePlayerName{};
 std::uint16_t sOnlinePort = 0U;
 std::uint32_t sLocalSnapshotSequence = 0U;
 std::uint32_t sOnlineFrameCounter = 0U;
-constexpr const char* kOnlineProtocolVersion = "o4t-proto-3";
+constexpr const char* kOnlineProtocolVersion = "o4t-proto-4";
 
 std::uint64_t MonotonicMilliseconds() {
     return static_cast<std::uint64_t>(
@@ -331,13 +331,12 @@ void UpdateOnlineRelay() {
                     break;
                 }
             }
-        } else if (type == "PLAYER_UPDATE" && gPlayState != nullptr) {
-            // Anchor's native PLAYER_UPDATE path is exempt from client-version filtering
-            // and uses targetClientId routing. Keep this packet type so O4T peers
-            // can exchange the protocol-versioned fields without a custom handler.
+        } else if (type == "O4T_PLAYER_STATE" && gPlayState != nullptr) {
+            // Anchor's generic relay broadcasts unknown packet types to the room,
+            // excluding the sender. One O4T packet therefore serves every peer;
+            // there is no per-recipient copy of the large skeleton snapshot.
             const std::uint32_t peerId = packet.value("clientId", 0U);
-            const std::uint32_t targetPeerId = packet.value("targetClientId", 0U);
-            if (targetPeerId != sOnlineRelay.GetLocalPeerId() || peerId == 0U) {
+            if (peerId == 0U || peerId == sOnlineRelay.GetLocalPeerId()) {
                 continue;
             }
             std::uint8_t playerId = 0xFFU;
@@ -446,7 +445,7 @@ void SendLocalOnlineState() {
     const float speed = player->actor.speedXZ;
 
     nlohmann::json packet;
-    packet["type"] = "PLAYER_UPDATE";
+    packet["type"] = "O4T_PLAYER_STATE";
     packet["sceneNum"] = gPlayState->sceneNum;
     packet["entranceIndex"] = gSaveContext.entranceIndex;
     packet["linkAge"] = gSaveContext.linkAge;
@@ -500,16 +499,10 @@ void SendLocalOnlineState() {
     packet["unk_862"] = player->unk_862;
     packet["unk_85C"] = player->unk_85C;
 
-    // Anchor's native player-update route is one-to-one: send an individual
-    // packet to each peer in the Ocarina 4 Time roster.
-    for (std::uint8_t playerId = 1U; playerId < party::kMaxLocalPlayers; ++playerId) {
-        const std::uint32_t peerId = sRemotePeerIds[playerId];
-        if (peerId == 0U) {
-            continue;
-        }
-        packet["targetClientId"] = peerId;
-        sOnlineRelay.SendPacket(packet);
-    }
+    // Anchor broadcasts unknown packet types to every other client in the
+    // room. Send the large skeleton snapshot once rather than duplicating it
+    // for each remote participant.
+    sOnlineRelay.SendPacket(std::move(packet));
 }
 
 void ResetAndRemoveAvatars() {
