@@ -315,5 +315,35 @@ int main() {
     assert(!runtime.GetOnlineSession().IsInRoom());
     assert(runtime.GetContexts().GetActiveCount() == 0U);
 
+    // Online controls are reserved while connecting, before the relay session
+    // is opened, preventing local players from briefly joining the same slots.
+    runtime.SetOnlineControlsReserved(true);
+    assert(runtime.AreOnlineControlsReserved());
+    deck.connectedPorts = 0x0FU;
+    deck.pads[0].button = 0U;
+    deck.pads[1].button = 0x1000U;
+    deck.pads[2].button = 0x1000U;
+    deck.pads[3].button = 0x1000U;
+    const PartyFrameResult onlineConnecting = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(onlineConnecting.activePlayers == 1U);
+    assert(runtime.GetSession().GetPlayerCount() == 1U);
+    assert(runtime.GetContexts().Get(1U) == nullptr);
+    assert(runtime.GetContexts().Get(2U) == nullptr);
+    assert(runtime.GetContexts().Get(3U) == nullptr);
+
+    runtime.SetOnlineControlsReserved(false);
+    deck.pads[1].button = 0U;
+    deck.pads[2].button = 0U;
+    deck.pads[3].button = 0U;
+    runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    deck.pads[1].button = 0x1000U;
+    deck.pads[2].button = 0x1000U;
+    deck.pads[3].button = 0x1000U;
+    const PartyFrameResult localFourPlayer = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(localFourPlayer.activePlayers == 4U);
+    assert(runtime.GetSession().GetPlayerCount() == 4U);
+    runtime.Reset();
+    assert(!runtime.AreOnlineControlsReserved());
+
     return 0;
 }
