@@ -1,8 +1,8 @@
 # Ocarina 4 Time
 
-Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
+Mod experimental de multiplayer para Ship of Harkinian. O núcleo suporta até quatro jogadores locais; uma primeira camada de sessões online por relay está em desenvolvimento.
 
-> Estado atual: núcleo experimental 0.12.1. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge no hook `OnGameFrameUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável.
+> Estado atual: núcleo experimental 0.12.1. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. Foi adicionado um adaptador de movimento e um ator auxiliar. Nesta versão, os IDs dos jogadores passaram a corresponder às portas físicas (P1 = porta 0, sempre o Link original), e um bridge no hook `OnGameFrameUpdate` conecta o `PartyRuntime` ao `LUS::ControlDeck`. O bridge tem ativação por CVar, desativada por padrão. O ator secundário agora desassocia seu token no callback de destruição e evita atualizar/desenhar quando o Link original não está disponível. Os arquivos ainda precisam ser incluídos e compilados em um fork Shipwright; o projeto não é um mod carregável. O protótipo online agora possui sessão, cliente do relay Anchor e snapshots de personagens, mas ainda não foi validado entre duas instâncias do jogo e não deve ser anunciado como multiplayer online funcional.
 
 ## Recursos do núcleo independente
 
@@ -72,7 +72,7 @@ Os sete executáveis de teste mantêm as asserções ativas também em Release.
 
 O núcleo organiza dados para um personagem por jogador; o runtime agora processa agarrar/carregar/arremessar, e o código de integração experimental aplica os estados aos avatares secundários por meio do bridge que lê controles, janela, CVars e atualiza o runtime no hook de frame. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token de ator é apenas uma identidade opaca; não possui o ator. O callback de destruição limpa o vínculo antes de o engine liberar a memória do ator. O simulador de movimento 0.9.0 também é apenas uma base de teste e não substitui a física/colisão do jogo. No modo cooperativo, a porta 0 é registrada automaticamente sem consumir Start (preservando o pause original); as portas 1–3 entram com Start e seus IDs não são compactados.
 
-Consulte docs/INPUT_PIPELINE.md, docs/PARTY_RUNTIME.md, docs/DISPLAY_MODES.md, docs/PLAYER_CONTEXTS.md, docs/PLAYER_MOVEMENT.md, docs/UPSTREAM_ARCHITECTURE.md, docs/COOP_AVATAR_ACTOR.md e docs/SHIPWRIGHT_INTEGRATION.md.
+Consulte docs/INPUT_PIPELINE.md, docs/PARTY_RUNTIME.md, docs/DISPLAY_MODES.md, docs/PLAYER_CONTEXTS.md, docs/PLAYER_MOVEMENT.md, docs/UPSTREAM_ARCHITECTURE.md, docs/COOP_AVATAR_ACTOR.md, docs/SHIPWRIGHT_INTEGRATION.md e docs/ONLINE_MULTIPLAYER.md.
 
 ## Ativação experimental no fork
 
