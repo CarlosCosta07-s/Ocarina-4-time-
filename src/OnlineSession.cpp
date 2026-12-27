@@ -139,6 +139,10 @@ OnlineSessionResult OnlineSession::ApplyRemoteSnapshot(const OnlinePlayerSnapsho
     remote.entranceIndex = snapshot.entranceIndex;
     remote.player = snapshot.player;
     remote.player.id = snapshot.playerId;
+    remote.hasVisualState = snapshot.hasVisualState;
+    if (snapshot.hasVisualState) {
+        remote.visual = snapshot.visual;
+    }
 
     const float facingLength = std::hypot(remote.player.facingX, remote.player.facingZ);
     if (facingLength <= kFacingEpsilon) {
@@ -225,6 +229,12 @@ bool OnlineSession::IsValidRoomCode(const std::string& roomCode) {
 
 bool OnlineSession::IsValidSnapshot(const OnlinePlayerSnapshot& snapshot) {
     const PlayerState& player = snapshot.player;
+    if (snapshot.hasVisualState &&
+        (snapshot.visual.linkAge > 1U ||
+         !IsFiniteAndBounded(snapshot.visual.unknown85C, 100000.0F))) {
+        return false;
+    }
+
     if (!IsFiniteAndBounded(player.position.x, kMaximumWorldCoordinate) ||
         !IsFiniteAndBounded(player.position.y, kMaximumWorldCoordinate) ||
         !IsFiniteAndBounded(player.position.z, kMaximumWorldCoordinate) ||
