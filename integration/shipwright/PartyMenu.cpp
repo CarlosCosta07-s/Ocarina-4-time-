@@ -1,4 +1,5 @@
 #include "PartyRuntimeBridge.hpp"
+#include "CharacterAssetScanner.hpp"
 
 #include "soh/ShipInit.hpp"
 #include "soh/SohGui/MenuTypes.h"
@@ -101,6 +102,88 @@ void DrawCharacterCustomization() {
         "Slots 2 to 4 take effect when those local players are active; online participants send their own appearance.");
 }
 
+void DrawCharacterModelExplorer() {
+    ImGui::Spacing();
+    ImGui::SeparatorText("3D model asset explorer");
+    ImGui::TextWrapped(
+        "Scan articulated models available in the current game resources. This reads skeleton metadata and lists "
+        "members with reusable display lists; it does not extract or replace meshes yet.");
+
+    if (ImGui::Button("Scan available character models##O4TAssetScan")) {
+        ScanCharacterAssetLibrary();
+    }
+
+    const CharacterAssetScanResult& scan = GetCharacterAssetScanResult();
+    if (!scan.scanned) {
+        ImGui::TextDisabled("No scan has been run yet.");
+        return;
+    }
+
+    ImGui::Text("%zu resources inspected; %zu compatible skeletons; %zu rejected candidates.",
+                scan.examinedResourceCount, scan.skeletons.size(), scan.rejectedSkeletonCount);
+    if (scan.truncated) {
+        ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f),
+                           "The result was capped at the maximum candidate count.");
+    }
+    ImGui::TextWrapped("%s", scan.statusMessage.c_str());
+
+    if (scan.skeletons.empty()) {
+        return;
+    }
+
+    static int selectedSkeletonIndex = 0;
+    selectedSkeletonIndex = std::clamp(
+        selectedSkeletonIndex, 0, static_cast<int>(scan.skeletons.size()) - 1);
+
+    const char* selectedName = scan.skeletons[static_cast<std::size_t>(selectedSkeletonIndex)]
+                                   .displayName.c_str();
+    if (ImGui::BeginCombo("Source skeleton##O4TSourceSkeleton", selectedName)) {
+        for (int index = 0; index < static_cast<int>(scan.skeletons.size()); ++index) {
+            const bool selected = selectedSkeletonIndex == index;
+            const std::string label =
+                scan.skeletons[static_cast<std::size_t>(index)].displayName + "##O4TSkeleton" +
+                std::to_string(index);
+            if (ImGui::Selectable(label.c_str(), selected)) {
+                selectedSkeletonIndex = index;
+            }
+            if (selected) {
+                ImGui::SetItemDefaultFocus();
+            }
+        }
+        ImGui::EndCombo();
+    }
+
+    const CharacterAssetSkeleton& skeleton =
+        scan.skeletons[static_cast<std::size_t>(selectedSkeletonIndex)];
+    ImGui::Text("Rig: %s | limbs: %u | rigid meshes: %u | skinned meshes: %u",
+                GetCharacterAssetSkeletonKindName(skeleton.skeletonKind),
+                static_cast<unsigned>(skeleton.limbCount),
+                static_cast<unsigned>(skeleton.drawableLimbCount),
+                static_cast<unsigned>(skeleton.skinnedLimbCount));
+    ImGui::TextWrapped("Resource: %s", skeleton.resourcePath.c_str());
+
+    if (ImGui::BeginChild("O4TCharacterAssetLimbs", ImVec2(0.0f, 180.0f), true)) {
+        for (const CharacterAssetLimb& limb : skeleton.limbs) {
+            const char* meshStatus = limb.hasDisplayList
+                                         ? (limb.requiresSkinning ? "skinned mesh" : "mesh available")
+                                         : "no mesh";
+            ImGui::BulletText(
+                "Hook limb %u | %s | %s | joint (%d, %d, %d)",
+                static_cast<unsigned>(limb.hookLimbIndex),
+                GetCharacterAssetLimbKindName(limb.kind), meshStatus,
+                static_cast<int>(limb.jointX), static_cast<int>(limb.jointY),
+                static_cast<int>(limb.jointZ));
+            ImGui::TextDisabled("%s", limb.resourcePath.c_str());
+        }
+    }
+    ImGui::EndChild();
+
+    ImGui::TextWrapped(
+        "Rigid and LOD display-list limbs are current donor candidates. Skinned limbs are listed separately because "
+        "their vertex deformation data needs a dedicated adapter. Bounds and attachment transforms still require "
+        "calibration before any donor mesh can be applied safely.");
+}
+
 void DrawOcarina4TimeMenu(WidgetInfo&) {
     using namespace UIWidgets;
 
@@ -124,6 +207,7 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
     ImGui::TextWrapped("Split screen gives each player an independent view. Single shared screen uses one shared view; final camera and viewport presentation still needs in-game validation.");
 
     DrawCharacterCustomization();
+    DrawCharacterModelExplorer();
 
     ImGui::Spacing();
     ImGui::SeparatorText("Online Multiplayer (Experimental)");
