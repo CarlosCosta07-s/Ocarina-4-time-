@@ -102,6 +102,13 @@ PartyFrameResult PartyRuntime::TickPads(ControllerPadArray pads, int outputWidth
                                         const CameraRigSettings& cameraSettings,
                                         TwoPlayerLayout twoPlayerLayout) {
     PartyFrameResult result{};
+    if (mOnlineSession.IsInRoom()) {
+        // Online sessions currently use one character per network connection;
+        // reserve slots 1-3 for remote peers while preserving local Link on port 0.
+        for (std::uint8_t port = 1; port < kMaxControllerPorts; ++port) {
+            pads[port] = {};
+        }
+    }
     result.sessionEvents = UpdateLocalSession(mSession, pads);
     result.playerInputs = ReadPlayerInputs(mSession, pads, inputSettings);
 
@@ -109,6 +116,7 @@ PartyFrameResult PartyRuntime::TickPads(ControllerPadArray pads, int outputWidth
         mLastValidFullViewport = {0, 0, outputWidth, outputHeight};
     }
     mContexts.Sync(mSession, result.playerInputs, outputWidth, outputHeight, twoPlayerLayout, mDisplayMode);
+    mContexts.SyncRemote(mOnlineSession, outputWidth, outputHeight, twoPlayerLayout, mDisplayMode);
     ProcessPartyInteractions(mContexts);
 
     mContexts.UpdateCameras(deltaSeconds, cameraSettings);
