@@ -155,18 +155,21 @@ void DrawCharacterModelExplorer() {
 
     const CharacterAssetSkeleton& skeleton =
         scan.skeletons[static_cast<std::size_t>(selectedSkeletonIndex)];
-    ImGui::Text("Rig: %s | limbs: %u | rigid meshes: %u | skinned meshes: %u",
+    ImGui::Text("Rig: %s | limbs: %u | rigid meshes: %u | skinned: %u | specialized: %u",
                 GetCharacterAssetSkeletonKindName(skeleton.skeletonKind),
                 static_cast<unsigned>(skeleton.limbCount),
                 static_cast<unsigned>(skeleton.drawableLimbCount),
-                static_cast<unsigned>(skeleton.skinnedLimbCount));
+                static_cast<unsigned>(skeleton.skinnedLimbCount),
+                static_cast<unsigned>(skeleton.specializedLimbCount));
     ImGui::TextWrapped("Resource: %s", skeleton.resourcePath.c_str());
 
     if (ImGui::BeginChild("O4TCharacterAssetLimbs", ImVec2(0.0f, 180.0f), true)) {
         for (const CharacterAssetLimb& limb : skeleton.limbs) {
-            const char* meshStatus = limb.hasDisplayList
-                                         ? (limb.requiresSkinning ? "skinned mesh" : "mesh available")
-                                         : "no mesh";
+            const char* meshStatus = !limb.hasDisplayList
+                                         ? "no mesh"
+                                         : (limb.requiresSpecializedRenderer
+                                                ? "specialized renderer required"
+                                                : "rigid mesh available");
             ImGui::BulletText(
                 "Hook limb %u | %s | %s | joint (%d, %d, %d)",
                 static_cast<unsigned>(limb.hookLimbIndex),
@@ -185,8 +188,8 @@ void DrawCharacterModelExplorer() {
     ImGui::EndChild();
 
     ImGui::TextWrapped(
-        "Rigid and LOD display-list limbs are current donor candidates. Skinned limbs are listed separately because "
-        "their vertex deformation data needs a dedicated adapter. Bounds and attachment transforms still require "
+        "Standard and LOD display-list limbs are current rigid donor candidates. Curve and skinned limbs are listed separately "
+        "because their deformation/hierarchy needs a dedicated adapter. Bounds and attachment transforms still require "
         "calibration before any donor mesh can be applied safely.");
 }
 
