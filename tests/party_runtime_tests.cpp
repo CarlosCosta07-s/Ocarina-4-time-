@@ -163,5 +163,56 @@ int main() {
     assert(std::fabs(passenger->player.velocity.z - 360.0F) < 0.0001F);
     assert(std::fabs(passenger->player.velocity.y - 420.0F) < 0.0001F);
 
+    // The runtime chooses the nearest eligible secondary player.
+    runtime.Reset();
+    deck.connectedPorts = 0x07U;
+    deck.pads[0].button = 0U;
+    deck.pads[1].button = 0x1000U;
+    deck.pads[2].button = 0x1000U;
+    const PartyFrameResult threeJoined = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(threeJoined.activePlayers == 3U);
+    runtime.GetContexts().Get(0U)->player.position = {0.0F, 0.0F, 0.0F};
+    runtime.GetContexts().Get(1U)->player.position = {60.0F, 0.0F, 0.0F};
+    runtime.GetContexts().Get(2U)->player.position = {25.0F, 0.0F, 0.0F};
+    deck.pads[0].button = 0x0020U;
+    const PartyFrameResult nearestGrab = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(nearestGrab.playerInputs[0].grabPressed);
+    assert(runtime.GetContexts().Get(0U)->player.carrying == 2U);
+    assert(runtime.GetContexts().Get(1U)->player.motion == PlayerMotion::Free);
+    assert(runtime.GetContexts().Get(2U)->player.carriedBy == 0U);
+
+    // Disconnecting the passenger clears the carrier's stale target ID.
+    deck.connectedPorts = 0x03U;
+    deck.pads[0].button = 0U;
+    deck.pads[2].button = 0U;
+    const PartyFrameResult passengerLeft = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(passengerLeft.activePlayers == 2U);
+    assert(runtime.GetContexts().Get(2U) == nullptr);
+    assert(!runtime.GetContexts().Get(0U)->player.carrying.has_value());
+
+    // Secondary players may carry each other; disconnecting the carrier
+    // releases the remaining passenger rather than leaving it stuck.
+    runtime.Reset();
+    deck.connectedPorts = 0x06U;
+    deck.pads[1].button = 0x1000U;
+    deck.pads[2].button = 0x1000U;
+    const PartyFrameResult secondaryPair = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(secondaryPair.activePlayers == 2U);
+    runtime.GetContexts().Get(1U)->player.position = {0.0F, 0.0F, 0.0F};
+    runtime.GetContexts().Get(2U)->player.position = {20.0F, 0.0F, 0.0F};
+    deck.pads[1].button = 0x1020U;
+    const PartyFrameResult secondaryGrab = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(secondaryGrab.playerInputs[1].grabPressed);
+    assert(runtime.GetContexts().Get(1U)->player.carrying == 2U);
+    assert(runtime.GetContexts().Get(2U)->player.motion == PlayerMotion::Carried);
+
+    deck.connectedPorts = 0x04U;
+    deck.pads[1].button = 0U;
+    const PartyFrameResult carrierLeft = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(carrierLeft.activePlayers == 1U);
+    assert(runtime.GetContexts().Get(1U) == nullptr);
+    assert(runtime.GetContexts().Get(2U)->player.motion == PlayerMotion::Free);
+    assert(!runtime.GetContexts().Get(2U)->player.carriedBy.has_value());
+
     return 0;
 }
