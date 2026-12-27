@@ -55,6 +55,15 @@ std::uint64_t MonotonicMilliseconds() {
             std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
+bool IsValidOnlineRoomCode(const std::string& roomCode) {
+    return roomCode.size() >= 4U && roomCode.size() <= 32U &&
+           std::all_of(roomCode.begin(), roomCode.end(), [](unsigned char character) {
+               return (character >= 'a' && character <= 'z') ||
+                      (character >= 'A' && character <= 'Z') ||
+                      (character >= '0' && character <= '9') || character == '-' || character == '_';
+           });
+}
+
 float ReadJsonFloat(const nlohmann::json& object, const char* key, float fallback = 0.0F) {
     if (!object.is_object()) {
         return fallback;
@@ -91,7 +100,7 @@ void UpdateOnlineRelay() {
     const auto port = static_cast<std::uint16_t>(std::clamp(portValue, 1, 65535));
     const std::string playerName = CVarGetString(CVAR_PARTY_ONLINE_PLAYER_NAME, "Player");
 
-    if (!enabled || roomCode.size() < 4U) {
+    if (!enabled || !IsValidOnlineRoomCode(roomCode)) {
         if (sOnlineStarted || sPartyRuntime.GetOnlineSession().IsInRoom()) {
             ResetOnlineState();
         }
@@ -127,7 +136,11 @@ void UpdateOnlineRelay() {
     }
 
     for (const nlohmann::json& packet : sOnlineRelay.DrainIncoming()) {
-        const std::string type = packet.value("type", std::string{});
+        try {
+            if (!packet.is_object()) {
+                continue;
+            }
+            const std::string type = packet.value("type", std::string{});
         if (type == "ALL_CLIENT_STATE" && packet.contains("state") && packet["state"].is_array()) {
             std::vector<std::uint32_t> peers;
             for (const nlohmann::json& peer : packet["state"]) {
@@ -201,6 +214,10 @@ void UpdateOnlineRelay() {
                 continue;
             }
             online.ApplyRemoteSnapshot(snapshot, MonotonicMilliseconds());
+        }
+        } catch (...) {
+            // Malformed or incompatible relay messages must not escape into the game thread.
+            continue;
         }
     }
 
