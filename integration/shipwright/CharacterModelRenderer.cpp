@@ -368,19 +368,51 @@ bool SaveCharacterModelCustomizations() {
 
     std::filesystem::rename(temporaryPath, path, error);
     if (error) {
-        // Windows rename does not replace an existing destination.
+        // Windows rename does not replace an existing destination. Move the
+        // previous file aside and restore it if publishing the new file fails.
         error.clear();
-        std::filesystem::remove(path, error);
+        std::filesystem::path backupPath = path;
+        backupPath += ".bak";
+        const bool hadPreviousFile = std::filesystem::exists(path, error);
         if (error) {
-            std::filesystem::remove(temporaryPath, error);
+            std::error_code cleanupError;
+            std::filesystem::remove(temporaryPath, cleanupError);
             return false;
         }
+
+        if (hadPreviousFile) {
+            std::filesystem::remove(backupPath, error);
+            if (error) {
+                std::error_code cleanupError;
+                std::filesystem::remove(temporaryPath, cleanupError);
+                return false;
+            }
+            error.clear();
+            std::filesystem::rename(path, backupPath, error);
+            if (error) {
+                std::error_code cleanupError;
+                std::filesystem::remove(temporaryPath, cleanupError);
+                return false;
+            }
+        }
+
         error.clear();
         std::filesystem::rename(temporaryPath, path, error);
-    }
-    if (error) {
-        std::filesystem::remove(temporaryPath, error);
-        return false;
+        if (error) {
+            if (hadPreviousFile) {
+                error.clear();
+                std::filesystem::rename(backupPath, path, error);
+            }
+            std::error_code cleanupError;
+            std::filesystem::remove(temporaryPath, cleanupError);
+            return false;
+        }
+
+        if (hadPreviousFile) {
+            std::error_code cleanupError;
+            std::filesystem::remove(backupPath, cleanupError);
+        }
+        return true;
     }
     return true;
 }

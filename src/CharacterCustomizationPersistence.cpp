@@ -80,7 +80,7 @@ bool DecodeField(std::string_view encoded, std::string& output) {
             character = static_cast<unsigned char>((high << 4) | low);
             index += 2U;
         }
-        if (character == 0U || character == '\n' || character == '\r') {
+        if (character == 0U) {
             return false;
         }
         decoded.push_back(static_cast<char>(character));
