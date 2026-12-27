@@ -32,6 +32,7 @@ std::array<float, party::kMaxLocalPlayers> sCameraYaw{};
 std::array<bool, party::kMaxLocalPlayers> sInputReady{};
 std::array<party::PlayerMotion, party::kMaxLocalPlayers> sLastMotion{};
 std::array<std::int8_t, party::kMaxLocalPlayers> sAvatarAge{{-1, -1, -1, -1}};
+std::array<bool, party::kMaxLocalPlayers> sAvatarWasRemote{};
 std::array<std::array<Vec3s, party::kRemoteSkeletonLimbCount>, party::kMaxLocalPlayers>
     sRemoteJointTables{};
 party::PlayerContextRegistry* sPlayerContexts = nullptr;
@@ -132,6 +133,7 @@ void CoopAvatarActor_Init(Actor* actor, PlayState* play) {
     gSaveContext.equips.buttonItems[0] = originalButtonItem0;
     if (playerId < party::kMaxLocalPlayers) {
         sAvatarAge[playerId] = static_cast<std::int8_t>(avatarAge);
+        sAvatarWasRemote[playerId] = isRemote;
     }
 
     Effect_Delete(play, player->meleeWeaponEffectIndex);
@@ -151,6 +153,7 @@ void CoopAvatarActor_Destroy(Actor* actor, PlayState* play) {
         sInputs[playerId] = {};
         sLastMotion[playerId] = party::PlayerMotion::Free;
         sAvatarAge[playerId] = -1;
+        sAvatarWasRemote[playerId] = false;
         // Actor_Delete frees this allocation immediately after the destroy callback.
         // Clear the registry token here so no context keeps a dangling actor pointer.
         if (sPlayerContexts != nullptr) {
@@ -425,15 +428,19 @@ void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime) {
             continue;
         }
 
-        if (context->remote) {
-            if (context->hasRemoteVisual && sAvatarAge[playerId] >= 0 &&
-                sAvatarAge[playerId] != static_cast<std::int8_t>(context->remoteVisual.linkAge)) {
-                sInputReady[playerId] = false;
-                contexts.UnbindActor(playerId);
-                Actor_Kill(actor);
-                continue;
-            }
+        const std::int8_t desiredAge =
+            context->remote && context->hasRemoteVisual
+                ? static_cast<std::int8_t>(context->remoteVisual.linkAge)
+                : static_cast<std::int8_t>(gSaveContext.linkAge);
+        if (sAvatarWasRemote[playerId] != context->remote ||
+            (sAvatarAge[playerId] >= 0 && sAvatarAge[playerId] != desiredAge)) {
+            sInputReady[playerId] = false;
+            contexts.UnbindActor(playerId);
+            Actor_Kill(actor);
+            continue;
+        }
 
+        if (context->remote) {
             const auto currentScene = static_cast<std::uint16_t>(play->sceneNum);
             const auto currentRoom = static_cast<std::int16_t>(play->roomCtx.curRoom.num);
             if (context->remoteSceneId != currentScene || context->remoteRoomId != currentRoom) {
