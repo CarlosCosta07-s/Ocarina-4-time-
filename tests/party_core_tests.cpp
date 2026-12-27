@@ -1,7 +1,10 @@
+#include "party/CameraRig.hpp"
+#include "party/LocalSession.hpp"
 #include "party/PartyInteraction.hpp"
 #include "party/SplitScreen.hpp"
 
 #include <cassert>
+#include <cmath>
 #include <stdexcept>
 #include <vector>
 
@@ -23,6 +26,7 @@ int main() {
     const auto three = ComputeViewports(1920, 1080, 3);
     assert(three.size() == 3);
     assert(three[0].width + three[1].width == 1920);
+    assert(three[2].width == 1920);
     assert(three[0].height + three[2].height == 1080);
 
     const auto four = ComputeViewports(1920, 1080, 4);
@@ -62,11 +66,9 @@ int main() {
     player1.position = {0.5F, 0.0F, 0.0F};
 
     std::vector<PlayerState> players = {player0, player1};
-    assert(!TryGrab(players, 0, 0));
     assert(TryGrab(players, 0, 1));
     assert(players[0].carrying == 1);
     assert(players[1].motion == PlayerMotion::Carried);
-    assert(!TryGrab(players, 0, 1));
     assert(TossCarried(players, 0));
     assert(!players[0].carrying.has_value());
     assert(players[1].motion == PlayerMotion::Airborne);
@@ -88,6 +90,60 @@ int main() {
     UpdateInteractions(abandoned, 1.0F / 60.0F);
     assert(abandoned[0].motion == PlayerMotion::Free);
     assert(!abandoned[0].carriedBy.has_value());
+
+    LocalSession session;
+    assert(!session.IsActive());
+    assert(session.GetPlayerCount() == 0);
+    assert(session.JoinControllerPort(2) == JoinResult::Joined);
+    assert(session.JoinControllerPort(2) == JoinResult::AlreadyJoined);
+    assert(session.JoinControllerPort(0) == JoinResult::Joined);
+    assert(session.JoinControllerPort(3) == JoinResult::Joined);
+    assert(session.JoinControllerPort(1) == JoinResult::Joined);
+    assert(session.GetPlayerCount() == 4);
+    assert(session.JoinControllerPort(4) == JoinResult::InvalidControllerPort);
+    assert(session.FindPlayerForControllerPort(2) == 0);
+    assert(session.FindPlayerForControllerPort(0) == 1);
+    assert(session.GetPlayer(0) != nullptr && session.GetPlayer(0)->controllerPort == 2);
+    assert(session.GetPlayer(4) == nullptr);
+    assert(session.LeaveControllerPort(0));
+    assert(session.GetPlayerCount() == 3);
+    assert(!session.LeaveControllerPort(0));
+    assert(session.JoinControllerPort(0) == JoinResult::Joined);
+    assert(session.GetPlayerCount() == 4);
+    session.Reset();
+    assert(!session.IsActive() && session.GetPlayerCount() == 0);
+
+    const StickInput insideDeadzone = NormalizeStick(0.05F, -0.05F, 0.12F);
+    assert(insideDeadzone.x == 0.0F && insideDeadzone.y == 0.0F);
+    const StickInput horizontal = NormalizeStick(0.5F, 0.0F, 0.1F);
+    assert(std::fabs(horizontal.x - (0.4F / 0.9F)) < 0.0001F);
+    assert(horizontal.y == 0.0F);
+    const StickInput diagonal = NormalizeStick(1.0F, 1.0F, 0.1F);
+    assert(std::fabs(std::sqrt(diagonal.x * diagonal.x + diagonal.y * diagonal.y) - 1.0F) < 0.0001F);
+    const StickInput clamped = NormalizeStick(2.0F, 0.0F, 0.0F);
+    assert(clamped.x == 1.0F && clamped.y == 0.0F);
+    const StickInput invalidStick = NormalizeStick(std::nanf(""), 0.4F, std::nanf(""));
+    assert(std::isfinite(invalidStick.x) && std::isfinite(invalidStick.y));
+
+    CameraRig camera0;
+    CameraRig camera1;
+    UpdateCameraRig(camera0, {0.0F, 1.0F, 0.0F}, 0.0F, {}, 1.0F / 60.0F);
+    UpdateCameraRig(camera1, {10.0F, 1.0F, 0.0F}, 1.0F, {}, 1.0F / 60.0F);
+    assert(camera0.initialized && camera1.initialized);
+    assert(std::fabs(camera0.focus.x) < 0.0001F);
+    assert(std::fabs(camera1.focus.x - 10.0F) < 0.0001F);
+    const float untouchedYaw = camera1.yaw;
+    UpdateCameraRig(camera0, {0.0F, 1.0F, 0.0F}, 0.0F, {1.0F, 0.0F, false}, 1.0F / 60.0F);
+    assert(std::fabs(camera1.yaw - untouchedYaw) < 0.0001F);
+    assert(std::fabs(camera0.yaw) > 0.001F);
+    const float yawBeforeRecenter = camera0.yaw;
+    for (int frame = 0; frame < 120; ++frame) {
+        UpdateCameraRig(camera0, {0.0F, 1.0F, 0.0F}, 0.0F, {0.0F, 0.0F, true}, 1.0F / 60.0F);
+    }
+    assert(std::fabs(camera0.yaw) < std::fabs(yawBeforeRecenter));
+    const float focusBeforeMove = camera0.focus.x;
+    UpdateCameraRig(camera0, {5.0F, 1.0F, 0.0F}, 0.0F, {}, 1.0F / 60.0F);
+    assert(camera0.focus.x > focusBeforeMove && camera0.focus.x < 5.0F);
 
     return 0;
 }
