@@ -136,8 +136,7 @@ std::uint8_t GetAgeMask(CharacterAge age) {
 
 bool IsValidDefinition(const CharacterPartDefinition& definition) {
     if (definition.id == kNoCharacterPart || !IsValidSlot(definition.slot) ||
-        definition.displayName.empty() || definition.sourceModelName.empty() ||
-        definition.sourceSkeletonPath.empty() || definition.meshes.empty() ||
+        definition.displayName.empty() || definition.meshes.empty() ||
         definition.supportedAgeMask == 0U ||
         (definition.supportedAgeMask &
          static_cast<std::uint8_t>(~(kCharacterSupportsChild | kCharacterSupportsAdult))) != 0U) {
@@ -146,7 +145,14 @@ bool IsValidDefinition(const CharacterPartDefinition& definition) {
 
     for (const CharacterPartMeshFragment& fragment : definition.meshes) {
         CharacterFitTransform fit{};
-        if (fragment.sourceLimbIndex == 0U || !IsValidAttachment(fragment.targetAttachment) ||
+        const std::string& modelName = fragment.sourceModelName.empty()
+                                           ? definition.sourceModelName
+                                           : fragment.sourceModelName;
+        const std::string& skeletonPath = fragment.sourceSkeletonPath.empty()
+                                              ? definition.sourceSkeletonPath
+                                              : fragment.sourceSkeletonPath;
+        if (fragment.sourceLimbIndex == 0U || modelName.empty() || skeletonPath.empty() ||
+            !IsValidAttachment(fragment.targetAttachment) ||
             fragment.sourceDisplayListPath.empty() ||
             !ComputeCharacterFitTransform(fragment, fit)) {
             return false;
@@ -320,16 +326,21 @@ bool BuildCharacterAssembly(const CharacterAppearance& appearance,
                 output.meshes.clear();
                 return false;
             }
-            output.meshes.push_back({
-                definition->id,
-                definition->slot,
-                fragment.targetAttachment,
-                definition->sourceSkeletonPath,
-                fragment.sourceLimbIndex,
-                fragment.sourceDisplayListPath,
-                fragment.secondaryDisplayListPath,
-                fit,
-            });
+            ResolvedCharacterMesh resolved{};
+            resolved.partId = definition->id;
+            resolved.slot = definition->slot;
+            resolved.targetAttachment = fragment.targetAttachment;
+            resolved.sourceModelName = fragment.sourceModelName.empty()
+                                           ? definition->sourceModelName
+                                           : fragment.sourceModelName;
+            resolved.sourceSkeletonPath = fragment.sourceSkeletonPath.empty()
+                                              ? definition->sourceSkeletonPath
+                                              : fragment.sourceSkeletonPath;
+            resolved.sourceLimbIndex = fragment.sourceLimbIndex;
+            resolved.sourceDisplayListPath = fragment.sourceDisplayListPath;
+            resolved.secondaryDisplayListPath = fragment.secondaryDisplayListPath;
+            resolved.fit = fit;
+            output.meshes.push_back(std::move(resolved));
         }
     }
     return true;
