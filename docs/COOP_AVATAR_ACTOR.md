@@ -20,11 +20,11 @@ O `play->playerInit` do Shipwright inicializa o esqueleto com a animação-base 
 
 ## Agarrar, carregar e arremessar
 
-O `PartyRuntime` agora consome `grabPressed` e `tossPressed` de cada porta. Ao agarrar, escolhe o jogador secundário elegível mais próximo dentro do alcance horizontal de 80 unidades e com diferença vertical máxima de 64 unidades, para não permitir agarrões entre pisos diferentes. O estado é guardado nos contextos: o portador mantém `carrying`, enquanto o passageiro usa `PlayerMotion::Carried` e `carriedBy`. A posição de transporte acompanha o portador com deslocamento vertical e frontal. Alcance, altura e impulsos passam por validação numérica; valores não finitos são rejeitados para evitar corromper o estado de jogo.
+O `PartyRuntime` agora consome `grabPressed` e `tossPressed` de cada porta. Ao agarrar, escolhe o jogador local elegível mais próximo dentro do alcance horizontal de 80 unidades e com diferença vertical máxima de 64 unidades, para não permitir agarrões entre pisos diferentes. O Link original (slot 0) e os avatares secundários podem ser portadores ou passageiros. O estado é guardado nos contextos: o portador mantém `carrying`, enquanto o passageiro usa `PlayerMotion::Carried` e `carriedBy`. A posição de transporte acompanha o portador com deslocamento vertical e frontal. Alcance, altura e impulsos passam por validação numérica; valores não finitos são rejeitados para evitar corromper o estado de jogo.
 
 O arremesso gera um impulso horizontal na direção para a qual o portador está virado e um impulso vertical. O adaptador converte esses valores para a escala por frame usada pelo ator do Shipwright; depois disso, `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo` resolvem o movimento e a colisão. Ao detectar o chão, o estado volta a `Free`. O núcleo não usa seu simulador simplificado de piso para substituir colisões do cenário.
 
-Quando o portador ou o passageiro sai da sessão, `SanitizeInteractions` remove os vínculos pendentes e libera o jogador restante. O Link original (jogador 0) pode carregar avatares secundários, mas não é um alvo carregável nesta primeira integração; jogadores secundários podem carregar outros jogadores secundários. Não há dano, perda de vida ou combate nesta mecânica.
+Quando o portador ou o passageiro sai da sessão, `SanitizeInteractions` remove os vínculos pendentes e libera o jogador restante. O Link original (jogador 0) e os jogadores secundários podem carregar uns aos outros no modo local. O bridge aplica o estado de passageiro ao Link por um hook `OnPlayerUpdate`, depois da atualização nativa do jogador; o ator auxiliar mantém seu próprio callback de transporte. Essa mudança foi coberta no núcleo, mas o hook do ator principal ainda precisa ser compilado e testado no fork. Não há dano, perda de vida ou combate nesta mecânica.
 
 ## Hook do runtime
 
@@ -48,7 +48,7 @@ A chamada automática está implementada no `PartyRuntimeBridge.cpp`; ela só se
 
 ## Limitações atuais
 
-- O ator é um avatar local auxiliar, não um segundo jogador com gameplay completo. A movimentação de carregar/arremessar está conectada experimentalmente aos estados do núcleo, mas ainda não foi validada em jogo.
+- O ator é um avatar local auxiliar, não um segundo jogador com gameplay completo. O transporte/arremesso bilateral está conectado experimentalmente para Link e avatares secundários, mas ainda não foi validado em jogo.
 - Não tem inventário, equipamentos próprios, uso de itens, mira, combate, lock-on, diálogo ou ações globais.
 - Não foi adicionada colisão física entre jogadores; carregar/arremessar é uma ação de estado com posicionamento do avatar e não aplica dano.
 - O código de integração usa as interfaces verificadas de ActorDB, Actor_Spawn, Player model init, Player_Draw e Actor_MoveXZGravity, mas a compilação com os headers e bibliotecas completos do Shipwright ainda precisa ser feita.
