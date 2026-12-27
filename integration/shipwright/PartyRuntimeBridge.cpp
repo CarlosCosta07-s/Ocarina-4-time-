@@ -238,7 +238,11 @@ void UpdateOnlineRelay() {
         if (!packet.is_object()) {
             continue;
         }
-        const std::string type = packet.value("type", std::string{});
+        const auto typeValue = packet.find("type");
+        if (typeValue == packet.end() || !typeValue->is_string()) {
+            continue;
+        }
+        const std::string type = typeValue->get<std::string>();
         if (type == "SERVER_MESSAGE" && packet.contains("message") && packet["message"].is_string()) {
             sOnlineStatusMessage = packet["message"].get<std::string>();
             if (sOnlineStatusMessage.size() > 512U) {
@@ -246,6 +250,11 @@ void UpdateOnlineRelay() {
             }
         } else if (type == "DISABLE_ANCHOR") {
             sOnlineStatusMessage = "Anchor disabled this connection.";
+        } else if (type == "ALL_CLIENT_STATE" &&
+                   sOnlineStatusMessage == "Anchor disabled this connection.") {
+            // A fresh room roster after reconnect means the old disable notice
+            // is no longer the current connection state.
+            sOnlineStatusMessage.clear();
         }
     }
 
