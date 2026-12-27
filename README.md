@@ -2,63 +2,65 @@
 
 Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
 
-> Estado atual: núcleo experimental 0.3.0. Esta versão adiciona uma ponte de entrada que amostra quatro portas em layout compatível com OSContPad e produz comandos independentes para cada jogador. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
+> Estado atual: núcleo experimental 0.4.0. Esta versão acrescenta entrada e saída automática de participantes: cada controle conectado pode entrar ao pressionar Start; jogadores são removidos quando o controle desconecta. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
 
-## Recursos implementados no núcleo independente
+## Recursos no núcleo independente
 
-- Cálculo de viewports para 1, 2, 3 e 4 jogadores, incluindo layouts lado a lado e empilhado para dois jogadores.
-- Slots locais para quatro jogadores e atribuição exclusiva de portas de controle.
-- Amostragem independente de pads por porta, com detecção de botão recém-pressionado.
-- Conversão dos eixos analógicos esquerdo/direito para entradas de movimento e câmera com dead zones independentes.
-- Ações de jogo separadas: interagir, atacar, mirar, itens, menu, agarrar e arremessar.
-- Mapeamentos lógicos configuráveis por perfil.
-- Estado de câmera independente por jogador, com recentralização opcional e suavização de acompanhamento.
-- Interação de festa sem dano: agarrar, carregar, arremessar e simulação simplificada de aterrissagem.
-- Testes automatizados em C++17.
+- Viewports para 1–4 jogadores, com layouts horizontal e vertical para dois jogadores.
+- Quatro slots locais com atribuição exclusiva das portas de controle.
+- Entrada automática em sessão ao pressionar Start e saída ao desconectar o controle.
+- Consumo do Start na entrada para não abrir o menu de pausa junto com a ação de entrar.
+- Amostragem independente dos pads por porta e detecção de botões recém-pressionados.
+- Movimento, câmera e ações separadas por jogador, com dead zones radiais.
+- Mapeamentos lógicos configuráveis para interagir, atacar, mirar, itens, agarrar e arremessar.
+- Câmeras independentes no núcleo, com acompanhamento suave e recentralização opcional.
+- Interação de festa sem dano: agarrar, carregar e arremessar.
 
 ## Estado da integração com o jogo
 
 | Componente | Estado |
 |---|---|
-| Cálculo de viewports 1–4 | Implementado e testado |
-| Slots locais e atribuição de portas 0–3 | Implementado e testado no núcleo |
-| Ponte de amostragem OSContPad para quatro portas | Implementada e testada com estrutura compatível |
-| Detecção de pressionamento por borda | Implementada e testada |
-| Movimento/câmera/ações independentes por slot | Implementado e testado no núcleo |
-| Estado de câmera independente | Implementado e testado no núcleo |
-| Agarrar/carregar/arremessar | Núcleo implementado e testado; física real pendente |
-| Leitura da ponte no loop de jogo Shipwright | Pendente |
-| Instâncias adicionais de Link | Pendente |
-| Câmeras reais e composição no renderizador | Pendente |
-| Menu de sessão e remapeamento no jogo | Pendente |
-| Campanha cooperativa completa | Pendente |
+| Slots e atribuição de portas 0–3 | Implementado e testado |
+| Entrar com Start / sair ao desconectar | Implementado e testado no núcleo |
+| Amostragem de OSContPad compatível com quatro portas | Implementada e testada com estrutura compatível |
+| Detecção de botões pressionados por borda | Implementada e testada |
+| Entrada de gameplay independente por slot | Implementada e testada no núcleo |
+| Núcleo de câmera e tela dividida | Implementado e testado no núcleo |
+| Agarrar/carregar/arremessar | Núcleo implementado; física real pendente |
+| Chamar a ponte dentro do loop Shipwright | Pendente |
+| Criar instâncias adicionais de Link | Pendente |
+| Câmeras e composição split-screen no renderer | Pendente |
+| Menu visual de lobby e configuração dentro do jogo | Pendente |
+| Campanha cooperativa | Pendente |
 | Build integrada e teste dentro do jogo | Pendente |
 
-## Compilar os testes
+## Compilar e testar
 
 Requisitos: CMake 3.16+ e compilador C++17.
 
-    cmake -S . -B build -DPARTY_BUILD_TESTS=ON
+    cmake -S . -B build -DPARTY_BUILD_TESTS=ON -DCMAKE_BUILD_TYPE=Release
     cmake --build build --config Release
     ctest --test-dir build --output-on-failure
 
-## Próxima integração no Shipwright
+Os testes mantêm as asserções ativas também em Release.
 
-A camada de controle do upstream tem quatro portas lógicas e expõe os pads atuais via LUS::ControlDeck::GetPads(). O núcleo agora consegue amostrar esses pads, detectar novos pressionamentos e gerar um PlayerFrameInput para cada slot. Isso ainda não altera o loop de gameplay: o Shipwright continua com várias rotinas que tratam o jogador principal como único jogador.
+## Integração com Shipwright
 
-Leia docs/INPUT_PIPELINE.md para o exemplo de ligação da ponte, docs/UPSTREAM_ARCHITECTURE.md para as interfaces verificadas e docs/SHIPWRIGHT_INTEGRATION.md para as etapas restantes.
+A camada de controles do upstream oferece quatro portas e expõe os pads atuais via `LUS::ControlDeck::GetPads()`. A ponte amostra as portas e produz eventos de sessão/entrada por jogador. Ainda será necessário integrar esses dados ao loop de gameplay, que continua com várias rotinas centralizadas no jogador principal.
 
-## Regras de projeto
+Consulte [docs/INPUT_PIPELINE.md](docs/INPUT_PIPELINE.md), [docs/UPSTREAM_ARCHITECTURE.md](docs/UPSTREAM_ARCHITECTURE.md) e [docs/SHIPWRIGHT_INTEGRATION.md](docs/SHIPWRIGHT_INTEGRATION.md).
 
-- O modo single-player permanece inalterado quando a sessão local está desligada.
-- Cada jogador precisa de entrada, estado, câmera e HUD próprios.
-- PvP é opcional e não pode bloquear a campanha.
-- Carregar/arremessar é uma interação de festa sem dano; não altera armas, vida ou dano.
-- Eventos globais da campanha não podem executar quatro vezes por frame.
+## Regras
+
+- O single-player original deve permanecer inalterado com a sessão local desligada.
+- Cada jogador terá entrada, estado, câmera e HUD próprios.
+- PvP é opcional e não bloqueia a campanha.
+- Agarrar/arremessar é uma brincadeira de movimento sem dano ou perda de vida.
+- Eventos globais da campanha não podem executar várias vezes por frame.
 - Nenhuma ROM, arquivo extraído ou asset protegido será incluído neste repositório.
 
 ## Referências
 
 - Shipwright: https://github.com/HarbourMasters/Shipwright
-- Guia oficial de modding: https://github.com/HarbourMasters/Shipwright/blob/develop/docs/MODDING.md
-- Documentação oficial de build: https://github.com/HarbourMasters/Shipwright/blob/develop/docs/BUILDING.md
+- Guia de modding: https://github.com/HarbourMasters/Shipwright/blob/develop/docs/MODDING.md
+- Guia de build: https://github.com/HarbourMasters/Shipwright/blob/develop/docs/BUILDING.md
