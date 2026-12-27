@@ -58,6 +58,22 @@ void PlayerContextRegistry::Sync(const LocalSession& session, const PlayerInputA
     }
 }
 
+void PlayerContextRegistry::UpdateCameras(float deltaSeconds, const CameraRigSettings& settings) {
+    for (PlayerContext& context : mContexts) {
+        if (!context.active) {
+            continue;
+        }
+
+        const float facingYaw = std::atan2(context.player.facingX, context.player.facingZ);
+        const CameraRigInput cameraInput = {
+            context.input.active ? context.input.look.x : 0.0F,
+            context.input.active ? context.input.look.y : 0.0F,
+            context.input.active && context.input.recenterCameraPressed,
+        };
+        UpdateCameraRig(context.camera, context.player.position, facingYaw, cameraInput, deltaSeconds, settings);
+    }
+}
+
 bool PlayerContextRegistry::BindActor(std::uint8_t playerId, std::uintptr_t actorToken) {
     PlayerContext* context = Get(playerId);
     if (context == nullptr || actorToken == 0U) {
