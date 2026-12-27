@@ -38,6 +38,8 @@ std::array<std::array<Vec3s, party::kRemoteSkeletonLimbCount>, party::kMaxLocalP
     sRemoteJointTables{};
 std::array<std::chrono::steady_clock::time_point, party::kMaxLocalPlayers> sRemoteLastUpdate{};
 std::array<bool, party::kMaxLocalPlayers> sRemoteHasUpdate{};
+float sMainPlayerPreviousGravity = -1.0F;
+bool sMainPlayerHasSavedGravity = false;
 party::PlayerContextRegistry* sPlayerContexts = nullptr;
 
 void CoopAvatarActor_Init(Actor* actor, PlayState* play);
@@ -398,10 +400,13 @@ void CoopAvatarActor_ResetMainPlayerInteraction(PlayState* play) {
     if (play != nullptr && GET_PLAYER(play) != nullptr &&
         sLastMotion[0] == party::PlayerMotion::Carried) {
         Actor* actor = &GET_PLAYER(play)->actor;
-        actor->gravity = -1.0F;
+        if (sMainPlayerHasSavedGravity) {
+            actor->gravity = sMainPlayerPreviousGravity;
+        }
         actor->speedXZ = 0.0F;
         actor->velocity = {};
     }
+    sMainPlayerHasSavedGravity = false;
     // Airborne throws are left to the native physics even if the session ends.
     sLastMotion[0] = party::PlayerMotion::Free;
 }
@@ -422,6 +427,10 @@ void CoopAvatarActor_UpdateMainPlayerInteraction(PlayState* play, party::PartyRu
     Actor* actor = &player->actor;
     if (context->player.motion == party::PlayerMotion::Carried &&
         context->player.carriedBy.has_value()) {
+        if (sLastMotion[0] != party::PlayerMotion::Carried) {
+            sMainPlayerPreviousGravity = actor->gravity;
+            sMainPlayerHasSavedGravity = true;
+        }
         actor->world.pos.x = context->player.position.x;
         actor->world.pos.y = context->player.position.y;
         actor->world.pos.z = context->player.position.z;
@@ -439,6 +448,10 @@ void CoopAvatarActor_UpdateMainPlayerInteraction(PlayState* play, party::PartyRu
     }
 
     if (context->player.motion == party::PlayerMotion::Airborne) {
+        if (sLastMotion[0] == party::PlayerMotion::Carried && sMainPlayerHasSavedGravity) {
+            actor->gravity = sMainPlayerPreviousGravity;
+            sMainPlayerHasSavedGravity = false;
+        }
         if (sLastMotion[0] != party::PlayerMotion::Airborne) {
             const float horizontalX = context->player.velocity.x / 60.0F;
             const float horizontalZ = context->player.velocity.z / 60.0F;
@@ -468,9 +481,12 @@ void CoopAvatarActor_UpdateMainPlayerInteraction(PlayState* play, party::PartyRu
     }
 
     if (sLastMotion[0] == party::PlayerMotion::Carried) {
-        // Restore native gravity when an invalid/disconnected carry link is
-        // sanitized by PartyRuntime.
-        actor->gravity = -1.0F;
+        // Restore the exact gravity value that the engine was using before
+        // the passenger state temporarily suspended native movement.
+        if (sMainPlayerHasSavedGravity) {
+            actor->gravity = sMainPlayerPreviousGravity;
+        }
+        sMainPlayerHasSavedGravity = false;
         actor->speedXZ = 0.0F;
         actor->velocity = {};
     }
