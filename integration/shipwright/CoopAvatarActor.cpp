@@ -32,6 +32,8 @@ std::array<float, party::kMaxLocalPlayers> sCameraYaw{};
 std::array<bool, party::kMaxLocalPlayers> sInputReady{};
 std::array<party::PlayerMotion, party::kMaxLocalPlayers> sLastMotion{};
 std::array<std::int8_t, party::kMaxLocalPlayers> sAvatarAge{{-1, -1, -1, -1}};
+std::array<std::array<Vec3s, party::kRemoteSkeletonLimbCount>, party::kMaxLocalPlayers>
+    sRemoteJointTables{};
 party::PlayerContextRegistry* sPlayerContexts = nullptr;
 
 void CoopAvatarActor_Init(Actor* actor, PlayState* play);
@@ -193,8 +195,12 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
                 gSaveContext.equips.buttonItems[0] = originalButtonItem0;
             }
 
-            player->skelAnime.jointTable =
-                reinterpret_cast<Vec3s*>(const_cast<party::ShortVec3*>(visual.jointTable.data()));
+            for (std::size_t i = 0; i < party::kRemoteSkeletonLimbCount; ++i) {
+                sRemoteJointTables[playerId][i].x = visual.jointTable[i].x;
+                sRemoteJointTables[playerId][i].y = visual.jointTable[i].y;
+                sRemoteJointTables[playerId][i].z = visual.jointTable[i].z;
+            }
+            player->skelAnime.jointTable = sRemoteJointTables[playerId].data();
             player->skelAnime.movementFlags = visual.movementFlags;
             player->skelAnime.prevTransl.x = visual.previousTranslation.x;
             player->skelAnime.prevTransl.y = visual.previousTranslation.y;
