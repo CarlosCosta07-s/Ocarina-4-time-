@@ -1,0 +1,47 @@
+diff --git a/soh/soh/Enhancements/game-interactor/GameInteractor_HookTable.h b/soh/soh/Enhancements/game-interactor/GameInteractor_HookTable.h
+index f9af508e..f9af508e 100644
+--- a/soh/soh/Enhancements/game-interactor/GameInteractor_HookTable.h
++++ b/soh/soh/Enhancements/game-interactor/GameInteractor_HookTable.h
+@@ -20,6 +20,7 @@ DEFINE_HOOK(OnPresentTitleCard, ());
+ DEFINE_HOOK(OnInterfaceUpdate, ());
+ DEFINE_HOOK(OnKaleidoscopeUpdate, (int16_t inDungeonScene));
++DEFINE_HOOK(OnPauseMenuDraw, ());
+ DEFINE_HOOK(OnMinimapDraw, ());
+ DEFINE_HOOK(OnMinimapDrawCompassIcons, ());
+
+diff --git a/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.h b/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.h
+index 7d81eb19..7d81eb19 100644
+--- a/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.h
++++ b/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.h
+@@ -36,6 +36,7 @@ void GameInteractor_ExecuteOnPresentTitleCard();
+ void GameInteractor_ExecuteOnInterfaceUpdate();
+ void GameInteractor_ExecuteOnKaleidoscopeUpdate(int16_t inDungeonScene);
++void GameInteractor_ExecuteOnPauseMenuDraw();
+ void GameInteractor_ExecuteOnMinimapDraw();
+ void GameInteractor_ExecuteOnMinimapDrawCompassIcons();
+
+diff --git a/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.cpp b/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.cpp
+index 13ba3688..13ba3688 100644
+--- a/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.cpp
++++ b/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.cpp
+@@ -105,6 +105,10 @@ void GameInteractor_ExecuteOnKaleidoscopeUpdate(int16_t inDungeonScene) {
+     GameInteractor::Instance->ExecuteHooks<GameInteractor::OnKaleidoscopeUpdate>(inDungeonScene);
+ }
+
++void GameInteractor_ExecuteOnPauseMenuDraw() {
++    GameInteractor::Instance->ExecuteHooks<GameInteractor::OnPauseMenuDraw>();
++}
++
+ void GameInteractor_ExecuteOnMinimapDraw() {
+     GameInteractor::Instance->ExecuteHooks<GameInteractor::OnMinimapDraw>();
+ }
+
+diff --git a/soh/src/code/z_play.c b/soh/src/code/z_play.c
+index a5669e40..a5669e40 100644
+--- a/soh/src/code/z_play.c
++++ b/soh/src/code/z_play.c
+@@ -? ,6 +? ,7 @@ void Play_DrawOverlayElements(PlayState* play) {
+     if ((play->pauseCtx.state != 0) || (play->pauseCtx.debugState != 0)) {
+         KaleidoScopeCall_Draw(play);
++        GameInteractor_ExecuteOnPauseMenuDraw();
+     }
