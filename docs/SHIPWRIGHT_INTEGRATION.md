@@ -19,13 +19,22 @@ Cada fragmento registra o caminho do esqueleto de origem, o índice do membro de
 
 **Estado real:** o catálogo, o validador e o cálculo de encaixe já existem no núcleo e têm testes automatizados. Ainda não há um catálogo preenchido com todos os modelos de Ocarina of Time, descoberta visual de peças, extração automática de bounds, editor no menu ou substituição de malhas durante o desenho de Link. Portanto, a montagem 3D completa ainda não está implementada. O próximo passo é o scanner de recursos e um adaptador de renderização que substitua membros do esqueleto sem perder a hierarquia e as animações originais.
 
+## Explorador de modelos 3D
+
+O menu agora inclui `3D model asset explorer`. A varredura é manual para não causar uma pausa inesperada na inicialização. O scanner enumera `objects/*` através de `ResourceMgr_ListFiles`, filtra os caminhos que seguem a convenção `g<Name>Skel` e confirma o tipo de recurso `SOH_Skeleton` antes de abrir os membros.
+
+Para cada esqueleto aceito, o resultado registra caminho do recurso, tipo de rig (Normal/Flex/Curve), número de membros, e para cada membro o índice usado pelos callbacks de desenho (base zero + 1), tipo (Standard/LOD/Skin/Curve), posição de articulação e caminhos das display lists principal/secundária. Só rigs com ao menos um membro rígido que tenha display list são oferecidos como doadores imediatos. Membros Skinned são mostrados separadamente porque exigem processamento de deformação por vértices.
+
+**Limites:** a lista não é um catálogo visual de todos os objetos 3D, não extrai thumbnails nem bounds de vértices e não instancia peças no personagem. Assets que não seguem a convenção de nome podem não aparecer. Os caminhos encontrados servem de base para o próximo adaptador de geometria; a seleção de uma peça ainda não altera o modelo de Link.
+
 ## Estado da integração 0.12.1
 
-O núcleo C++17 já contém lobby, associação de controles, contextos de jogador, poses de câmera e seleção entre tela única ou tela dividida. A integração experimental com o engine agora está em `integration/shipwright` e possui quatro partes:
+O núcleo C++17 já contém lobby, associação de controles, contextos de jogador, poses de câmera e seleção entre tela única ou tela dividida. A integração experimental com o engine agora está em `integration/shipwright` e possui cinco partes:
 
 - `CoopAvatarActor.cpp/.hpp`: registra um ator auxiliar na categoria `ACTORCAT_NPC`, usando armazenamento `sizeof(Player)` e callbacks próprios. Não executa `Player_Update`; `GET_PLAYER(play)` continua encontrando o Link principal.
 - `PartyRuntimeBridge.cpp/.hpp`: conecta o `PartyRuntime` aos hooks `GameInteractor::OnGameFrameUpdate` e `OnPlayerUpdate`, lê `LUS::ControlDeck`, dimensão da janela, rede e estado dos atores.
-- `PartyMenu.cpp`: registra `Network → Ocarina 4 Time`, com controles de ativação, layout, customização visual por jogador, Anchor e status básico da sala.
+- `PartyMenu.cpp`: registra `Network → Ocarina 4 Time`, com controles de ativação, layout, customização visual por jogador, explorador de modelos 3D, Anchor e status básico da sala.
+- `CharacterAssetScanner.cpp/.hpp`: enumera recursos articulados e os membros com display lists reutilizáveis.
 - `CMakeLists.txt`: anexa os módulos do núcleo, adaptadores e painel ao target `soh`.
 
 O ator auxiliar reaproveita o inicializador de modelo do Shipwright (`play->playerInit`) e usa `LinkAnimation_Update`, além de `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`. A movimentação e a colisão de cenário são executadas pelo engine. Ainda não existem estados independentes de inventário, combate, itens, diálogo ou cutscenes. O callback `Destroy` desvincula o `actorToken` do contexto antes de a memória ser liberada; atualização e desenho também são interrompidos enquanto o Link original não estiver disponível.
@@ -38,13 +47,13 @@ No `CMakeLists.txt` raiz do Shipwright, acrescente o subdiretório do repositór
 add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
 ```
 
-O caminho pode ser absoluto ou relativo ao diretório raiz do Shipwright, conforme a localização do repositório do mod. O `CMakeLists.txt` em `integration/shipwright` exige que o target `soh` já exista. Ele anexa onze arquivos `.cpp` do núcleo e quatro arquivos `.cpp` de integração (`CoopAvatarActor`, `PartyRuntimeBridge`, `PartyMenu` e `OnlineRelayClient`), além dos headers.
+O caminho pode ser absoluto ou relativo ao diretório raiz do Shipwright, conforme a localização do repositório do mod. O `CMakeLists.txt` em `integration/shipwright` exige que o target `soh` já exista. Ele anexa onze arquivos `.cpp` do núcleo e cinco arquivos `.cpp` de integração (`CoopAvatarActor`, `PartyRuntimeBridge`, `PartyMenu` e `OnlineRelayClient`), além dos headers.
 
 A configuração CMake desse manifesto foi verificada em um projeto de teste com um target `soh` simulado. Isso valida a estrutura e a relação de target, não substitui a configuração nem a compilação do fork real.
 
 ## Ativação em runtime
 
-O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInteractor::OnGameFrameUpdate`, `OnPlayerUpdate`, `OnPlayDrawBegin`, `OnPlayDrawEnd` e `OnPlayDestroy`. O painel `Network → Ocarina 4 Time` controla as opções abaixo:
+O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInteractor::OnGameFrameUpdate`, `OnPlayerUpdate`, `OnPlayDrawBegin`, `OnPlayDrawEnd` e `OnPlayDestroy`. A varredura de modelos é acionada manualmente pelo explorador no menu. O painel `Network → Ocarina 4 Time` controla as opções abaixo:
 
 - `gEnhancements.Ocarina4TimeEnabled`: padrão `0` (desligado).
 - `gEnhancements.Ocarina4TimeDisplayMode`: `0` para tela dividida e `1` para tela única.
