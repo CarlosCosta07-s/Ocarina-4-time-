@@ -693,6 +693,12 @@ bool AppendCharacterAssetLimbToPart(
         return false;
     }
 
+    fragment.replaceTargetLimb =
+        definition.slot != party::CharacterPartSlot::Hair &&
+        definition.slot != party::CharacterPartSlot::Face &&
+        definition.slot != party::CharacterPartSlot::Headgear &&
+        definition.slot != party::CharacterPartSlot::BackAccessory &&
+        definition.slot != party::CharacterPartSlot::FrontAccessory;
     fragment.sourceModelName = skeleton.displayName;
     fragment.sourceSkeletonPath = skeleton.resourcePath;
     fragment.sourceDisplayListPath = canonicalLimb->primaryDisplayListPath;
