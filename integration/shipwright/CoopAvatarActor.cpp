@@ -2,6 +2,7 @@
 
 #include "party/ShipwrightMovementAdapter.hpp"
 #include "soh/ActorDB.h"
+#include "objects/gameplay_keep/gameplay_keep.h"
 
 #include <algorithm>
 #include <array>
@@ -167,7 +168,7 @@ void SpawnAvatar(PlayState* play, Player* mainPlayer, std::uint8_t playerId) {
 }
 
 void PublishActorState(party::PlayerContext& context, const Actor* actor) {
-    const float yaw = static_cast<float>(actor->world.rot.y) * (kPi / 32768.0F);
+    const float yaw = static_cast<float>(actor->shape.rot.y) * (kPi / 32768.0F);
     context.actorToken = reinterpret_cast<std::uintptr_t>(actor);
     context.player.position = {actor->world.pos.x, actor->world.pos.y, actor->world.pos.z};
     context.player.velocity = {
@@ -188,6 +189,14 @@ void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime) {
 
     Player* mainPlayer = GET_PLAYER(play);
     auto& contexts = runtime.GetContexts();
+
+    // Publish the real Link too, so group-camera logic has a live position for slot 0.
+    if (mainPlayer != nullptr) {
+        if (party::PlayerContext* mainContext = contexts.Get(0U)) {
+            PublishActorState(*mainContext, &mainPlayer->actor);
+            contexts.BindActor(0U, reinterpret_cast<std::uintptr_t>(&mainPlayer->actor));
+        }
+    }
 
     for (std::uint8_t playerId = kFirstSecondaryPlayer;
          playerId < party::kMaxLocalPlayers; ++playerId) {
