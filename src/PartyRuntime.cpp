@@ -1,6 +1,17 @@
 #include "party/PartyRuntime.hpp"
 
+#include <algorithm>
+#include <cmath>
+
 namespace party {
+namespace {
+
+constexpr float kSharedCameraHeightOffset = 40.0F;
+constexpr float kSharedCameraBaseDistance = 260.0F;
+constexpr float kSharedCameraDistanceScale = 1.65F;
+constexpr float kSharedCameraMaximumDistance = 1800.0F;
+
+} // namespace
 
 PartyFrameResult PartyRuntime::TickPads(ControllerPadArray pads, int outputWidth, int outputHeight,
                                         float deltaSeconds, const PlayerInputSettings& inputSettings,
@@ -9,11 +20,92 @@ PartyFrameResult PartyRuntime::TickPads(ControllerPadArray pads, int outputWidth
     PartyFrameResult result{};
     result.sessionEvents = UpdateLocalSession(mSession, pads);
     result.playerInputs = ReadPlayerInputs(mSession, pads, inputSettings);
-    mContexts.Sync(mSession, result.playerInputs, outputWidth, outputHeight, twoPlayerLayout);
+
+    if (outputWidth > 0 && outputHeight > 0) {
+        mLastValidFullViewport = {0, 0, outputWidth, outputHeight};
+    }
+    mContexts.Sync(mSession, result.playerInputs, outputWidth, outputHeight, twoPlayerLayout, mDisplayMode);
+
     mContexts.UpdateCameras(deltaSeconds, cameraSettings);
+    if (mDisplayMode == DisplayMode::SingleScreen && mContexts.GetActiveCount() > 0) {
+        UpdateSharedCamera(deltaSeconds, cameraSettings);
+        result.sharedCameraActive = true;
+        result.sharedViewport = mLastValidFullViewport;
+        result.sharedCameraPose = BuildCameraPose(mSharedCamera, mSharedCameraDistance);
+    } else if (mContexts.GetActiveCount() == 0) {
+        mSharedCamera.initialized = false;
+        mSharedCameraDistance = kSharedCameraBaseDistance;
+    }
+
     result.activePlayers = mContexts.GetActiveCount();
     result.globalActionOwner = mContexts.GetGlobalActionOwner();
+    result.displayMode = mDisplayMode;
     return result;
+}
+
+void PartyRuntime::UpdateSharedCamera(float deltaSeconds, const CameraRigSettings& settings) {
+    const auto& contexts = mContexts.GetAll();
+    Vec3 focus{};
+    float facingX = 0.0F;
+    float facingZ = 0.0F;
+    float maxRadius = 0.0F;
+    std::uint8_t playerCount = 0;
+    const PlayerContext* cameraLeader = nullptr;
+
+    for (const PlayerContext& context : contexts) {
+        if (!context.active) {
+            continue;
+        }
+
+        focus.x += context.player.position.x;
+        focus.y += context.player.position.y;
+        focus.z += context.player.position.z;
+        facingX += context.player.facingX;
+        facingZ += context.player.facingZ;
+        ++playerCount;
+
+        if (cameraLeader == nullptr || context.playerId < cameraLeader->playerId) {
+            cameraLeader = &context;
+        }
+    }
+
+    if (playerCount == 0U || cameraLeader == nullptr) {
+        mSharedCamera.initialized = false;
+        mSharedCameraDistance = kSharedCameraBaseDistance;
+        return;
+    }
+
+    const float inverseCount = 1.0F / static_cast<float>(playerCount);
+    focus.x *= inverseCount;
+    focus.y = focus.y * inverseCount + kSharedCameraHeightOffset;
+    focus.z *= inverseCount;
+
+    for (const PlayerContext& context : contexts) {
+        if (!context.active) {
+            continue;
+        }
+        const float dx = context.player.position.x - focus.x;
+        const float dy = context.player.position.y - (focus.y - kSharedCameraHeightOffset);
+        const float dz = context.player.position.z - focus.z;
+        const float radius = std::sqrt(dx * dx + dy * dy + dz * dz);
+        maxRadius = std::max(maxRadius, radius);
+    }
+
+    if (std::fabs(facingX) + std::fabs(facingZ) < 0.0001F) {
+        facingX = cameraLeader->player.facingX;
+        facingZ = cameraLeader->player.facingZ;
+    }
+    const float groupFacingYaw = std::atan2(facingX, facingZ);
+    const CameraRigInput sharedInput = {
+        cameraLeader->input.active ? cameraLeader->input.look.x : 0.0F,
+        cameraLeader->input.active ? cameraLeader->input.look.y : 0.0F,
+        cameraLeader->input.active && cameraLeader->input.recenterCameraPressed,
+    };
+
+    UpdateCameraRig(mSharedCamera, focus, groupFacingYaw, sharedInput, deltaSeconds, settings);
+    mSharedCameraDistance = std::clamp(
+        kSharedCameraBaseDistance + maxRadius * kSharedCameraDistanceScale,
+        kSharedCameraBaseDistance, kSharedCameraMaximumDistance);
 }
 
 LocalSession& PartyRuntime::GetSession() {
@@ -32,10 +124,36 @@ const PlayerContextRegistry& PartyRuntime::GetContexts() const {
     return mContexts;
 }
 
+void PartyRuntime::SetDisplayMode(DisplayMode mode) {
+    if (mDisplayMode == mode) {
+        return;
+    }
+    mDisplayMode = mode;
+    if (mDisplayMode == DisplayMode::SingleScreen) {
+        mSharedCamera.initialized = false;
+        mSharedCameraDistance = kSharedCameraBaseDistance;
+    }
+}
+
+DisplayMode PartyRuntime::GetDisplayMode() const {
+    return mDisplayMode;
+}
+
+const CameraRig& PartyRuntime::GetSharedCameraRig() const {
+    return mSharedCamera;
+}
+
+CameraPose PartyRuntime::GetSharedCameraPose() const {
+    return BuildCameraPose(mSharedCamera, mSharedCameraDistance);
+}
+
 void PartyRuntime::Reset() {
     mInputAdapter.Reset();
     mSession.Reset();
     mContexts.Reset();
+    mSharedCamera = {};
+    mSharedCameraDistance = kSharedCameraBaseDistance;
+    mLastValidFullViewport = {};
 }
 
 } // namespace party
