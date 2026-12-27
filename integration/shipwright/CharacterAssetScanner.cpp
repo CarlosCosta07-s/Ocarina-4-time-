@@ -6,6 +6,8 @@
 #include "soh/resource/type/SohResourceType.h"
 
 #include <ship/resource/Resource.h>
+#include <fast/resource/ResourceType.h>
+#include <fast/resource/type/DisplayList.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -19,6 +21,7 @@ namespace {
 constexpr const char* kObjectResourceSearchMask = "objects/*";
 constexpr std::size_t kMaximumIndexedResources = 100000U;
 constexpr std::size_t kMaximumSkeletonCandidates = 1024U;
+constexpr std::size_t kMaximumStaticMeshCandidates = 4096U;
 constexpr std::size_t kMaximumLimbsPerSkeleton = 255U;
 
 CharacterAssetScanResult sCharacterAssetScanResult{};
@@ -52,6 +55,32 @@ std::string MakeDisplayName(const std::string& resourcePath) {
         name.erase(name.begin());
     }
     return name.empty() ? resourcePath : name;
+}
+
+std::string MakeStaticMeshDisplayName(const std::string& resourcePath) {
+    const std::size_t slash = resourcePath.find_last_of('/');
+    std::string name = slash == std::string::npos ? resourcePath : resourcePath.substr(slash + 1U);
+    if (EndsWith(name, "DList")) {
+        name.resize(name.size() - 5U);
+    } else if (EndsWith(name, "DL")) {
+        name.resize(name.size() - 2U);
+    }
+    if (!name.empty() && name.front() == 'g') {
+        name.erase(name.begin());
+    }
+    return name.empty() ? resourcePath : name;
+}
+
+std::string GetObjectFolder(const std::string& resourcePath) {
+    const std::size_t firstSlash = resourcePath.find('/');
+    if (firstSlash == std::string::npos) {
+        return {};
+    }
+    const std::size_t secondSlash = resourcePath.find('/', firstSlash + 1U);
+    if (secondSlash == std::string::npos) {
+        return resourcePath;
+    }
+    return resourcePath.substr(0U, secondSlash);
 }
 
 CharacterAssetSkeletonKind ConvertSkeletonKind(SOH::SkeletonType type) {
@@ -159,6 +188,34 @@ bool IsLikelySkeletonPath(const std::string& path) {
     return path.rfind("objects/", 0U) == 0U && EndsWith(path, "Skel");
 }
 
+bool IsLikelyStaticDisplayListPath(const std::string& path) {
+    return path.rfind("objects/", 0U) == 0U &&
+           (EndsWith(path, "DL") || EndsWith(path, "DList"));
+}
+
+bool TryReadStaticDisplayList(const std::string& path, CharacterAssetStaticMesh& output) {
+    std::shared_ptr<Ship::IResource> resource = ResourceMgr_GetResourceByNameHandlingMQ(path.c_str());
+    if (resource == nullptr || resource->GetInitData() == nullptr ||
+        resource->GetInitData()->Type != static_cast<std::uint32_t>(Fast::ResourceType::DisplayList)) {
+        return false;
+    }
+
+    const auto* displayList = static_cast<const Fast::DisplayList*>(resource.get());
+    if (displayList->Instructions.empty()) {
+        return false;
+    }
+
+    CharacterAssetStaticMesh candidate{};
+    candidate.resourcePath = path;
+    candidate.displayName = MakeStaticMeshDisplayName(path);
+    candidate.objectFolder = GetObjectFolder(path);
+    candidate.instructionCount = displayList->Instructions.size();
+    candidate.isCustomAsset = resource->GetInitData()->IsCustom;
+    output = std::move(candidate);
+    return true;
+}
+
+
 bool TryReadSkeleton(const std::string& path, CharacterAssetSkeleton& output) {
     std::shared_ptr<Ship::IResource> resource = ResourceMgr_GetResourceByNameHandlingMQ(path.c_str());
     if (!IsSkeletonResource(resource)) {
@@ -250,19 +307,30 @@ void ScanCharacterAssetLibrary() {
     scan.examinedResourceCount = static_cast<std::size_t>(fileCount);
     for (int index = 0; index < fileCount; ++index) {
         const std::string path = NormalizeResourcePath(files[index]);
-        if (!IsLikelySkeletonPath(path)) {
-            continue;
+        if (IsLikelySkeletonPath(path)) {
+            CharacterAssetSkeleton skeleton{};
+            if (!TryReadSkeleton(path, skeleton)) {
+                ++scan.rejectedSkeletonCount;
+            } else {
+                scan.skeletons.push_back(std::move(skeleton));
+                if (scan.skeletons.size() >= kMaximumSkeletonCandidates) {
+                    scan.truncated = true;
+                }
+            }
         }
 
-        CharacterAssetSkeleton skeleton{};
-        if (!TryReadSkeleton(path, skeleton)) {
-            ++scan.rejectedSkeletonCount;
-            continue;
+        if (IsLikelyStaticDisplayListPath(path)) {
+            CharacterAssetStaticMesh staticMesh{};
+            if (TryReadStaticDisplayList(path, staticMesh)) {
+                scan.staticMeshes.push_back(std::move(staticMesh));
+                if (scan.staticMeshes.size() >= kMaximumStaticMeshCandidates) {
+                    scan.truncated = true;
+                }
+            }
         }
 
-        scan.skeletons.push_back(std::move(skeleton));
-        if (scan.skeletons.size() >= kMaximumSkeletonCandidates) {
-            scan.truncated = true;
+        if (scan.skeletons.size() >= kMaximumSkeletonCandidates &&
+            scan.staticMeshes.size() >= kMaximumStaticMeshCandidates) {
             break;
         }
     }
@@ -275,10 +343,17 @@ void ScanCharacterAssetLibrary() {
                   }
                   return left.resourcePath < right.resourcePath;
               });
+    std::sort(scan.staticMeshes.begin(), scan.staticMeshes.end(),
+              [](const CharacterAssetStaticMesh& left, const CharacterAssetStaticMesh& right) {
+                  if (left.displayName != right.displayName) {
+                      return left.displayName < right.displayName;
+                  }
+                  return left.resourcePath < right.resourcePath;
+              });
     scan.scanned = true;
-    scan.statusMessage = scan.skeletons.empty()
-                             ? "No compatible articulated character skeletons were found."
-                             : "Character skeleton scan completed.";
+    scan.statusMessage = scan.skeletons.empty() && scan.staticMeshes.empty()
+                             ? "No compatible skeletons or static display lists were found."
+                             : "Character asset scan completed.";
     sCharacterAssetScanResult = std::move(scan);
 }
 
