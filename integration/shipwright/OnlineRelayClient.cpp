@@ -73,17 +73,28 @@ std::uint32_t OnlineRelayClient::GetLocalPeerId() const {
 }
 
 bool OnlineRelayClient::SendPacket(nlohmann::json packet) {
-    if (!mReady.load() || !packet.is_object() || !packet.contains("type") ||
-        !packet["type"].is_string()) {
+    if (!packet.is_object() || !packet.contains("type") || !packet["type"].is_string()) {
         return false;
     }
 
-    packet["clientId"] = mLocalPeerId.load();
+    // Serialize the readiness check with ResetConnectionState(). Otherwise a
+    // packet can be queued after a disconnect has already cleared the queue and
+    // then leak into the next connection with the previous peer ID.
+    std::lock_guard<std::mutex> lock(mOutgoingMutex);
+    if (!mReady.load()) {
+        return false;
+    }
+
+    const std::uint32_t peerId = mLocalPeerId.load();
+    if (peerId == 0U) {
+        return false;
+    }
+
+    packet["clientId"] = peerId;
     packet["quiet"] = true;
 
-    std::lock_guard<std::mutex> lock(mOutgoingMutex);
     if (mOutgoingPackets.size() >= kMaximumQueuedPackets) {
-        // Discard the oldest pending snapshots; a newer transform supersedes them.
+        // The current transport only queues replaceable player-state snapshots.
         mOutgoingPackets.pop_front();
     }
     mOutgoingPackets.push_back(std::move(packet));
