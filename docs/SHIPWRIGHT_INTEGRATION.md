@@ -5,9 +5,9 @@
 
 `integration/shipwright/PartyMenu.cpp` registra `Network → Ocarina 4 Time` usando `RegisterMenuInitFunc`. O painel permite ligar/desligar o runtime, escolher tela dividida ou tela única, configurar host/porta/nome/código de sala e consultar o estado da conexão Anchor. Ativar online também ativa o runtime principal; desativá-lo desliga a solicitação online. A interface salva as CVars e usa os mesmos campos experimentais documentados em `ONLINE_MULTIPLAYER.md`.
 
-## Estado da integração 0.12.0
+## Estado da integração 0.12.1
 
-O núcleo C++17 já contém lobby, associação de controles, contextos de jogador, poses de câmera e seleção entre tela única ou tela dividida. A integração experimental com o engine agora está em `integration/shipwright` e possui três partes:
+O núcleo C++17 já contém lobby, associação de controles, contextos de jogador, poses de câmera e seleção entre tela única ou tela dividida. A integração experimental com o engine agora está em `integration/shipwright` e possui quatro partes:
 
 - `CoopAvatarActor.cpp/.hpp`: registra um ator auxiliar na categoria `ACTORCAT_NPC`, usando armazenamento `sizeof(Player)` e callbacks próprios. Não executa `Player_Update`; `GET_PLAYER(play)` continua encontrando o Link principal.
 - `PartyRuntimeBridge.cpp/.hpp`: conecta o `PartyRuntime` aos hooks `GameInteractor::OnGameFrameUpdate` e `OnPlayerUpdate`, lê `LUS::ControlDeck`, dimensão da janela, rede e estado dos atores.
@@ -60,8 +60,7 @@ O ator auxiliar é uma primeira etapa visual/de movimento, não um segundo Link 
 - Transições de idle/caminhada/corrida foram adicionadas para avatares locais, selecionadas por `modelAnimType` e com morph curto; animações específicas de salto, queda, aterrissagem e ações contextuais continuam pendentes.
 - Inventário, equipamento, uso de itens, mira, lock-on e combate próprios.
 - Colisão física entre jogadores e interações PvP dentro do engine.
-- Câmeras reais independentes, viewports, scissor e composição do renderer.
-- Integração de câmeras/viewport do núcleo com o renderer; a escolha de tela única/dividida já está no painel, mas ainda não comprova composição visual correta.
+- Integração de câmeras reais independentes, viewports, scissor e composição do renderer; a escolha de tela única/dividida já está no painel, mas ainda não comprova composição visual correta.
 - Política cooperativa para transições de sala, diálogos, cutscenes, pause, checkpoints e salvamento.
 - Verificação in-game de agarrar/carregar/arremessar com portas 0–3 e cenas com diferentes alturas de chão.
 - Compilação integrada do fork e validação manual com dois ou mais controles.
