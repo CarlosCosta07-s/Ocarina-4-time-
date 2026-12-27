@@ -97,3 +97,14 @@ A ativação é `gEnhancements.Ocarina4TimeEnabled` (padrão 0, desligado). O mo
 A identidade agora é fixa por porta física: jogador 0 corresponde à porta 0, jogador 1 à porta 1 etc. A porta 0 é registrada automaticamente e preserva Start para o pause vanilla; portas 1–3 entram com Start e o botão é consumido apenas nelas. Isso corrige a situação anterior em que o primeiro controle secundário poderia ocupar o slot do Link original.
 
 Como o hook é executado ao final do update atual do jogo, o input de jogador secundário é aplicado no próximo update do ator, com latência de até um frame. O bridge e o ator ainda precisam ser adicionados ao target C++ do fork e testados em jogo; não foi executada uma build completa do Shipwright nesta etapa.
+
+
+## Ligação pelo CMake do mod (0.11.0)
+
+O diretório `integration/shipwright` agora contém um `CMakeLists.txt` que anexa os nove módulos do núcleo e os dois adaptadores ao target `soh`. No CMake raiz do Shipwright, inclua o diretório do mod logo depois de `add_subdirectory(soh)`:
+
+```cmake
+add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
+```
+
+O caminho pode ser absoluto ou relativo ao diretório raiz do Shipwright, dependendo de onde o repositório do mod está armazenado. A integração falha explicitamente se o target `soh` ainda não existir. Esta etapa foi adicionada, mas não executamos a configuração CMake do fork completo nem uma build do executável nesta sessão.
