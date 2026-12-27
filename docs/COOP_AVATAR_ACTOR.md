@@ -1,6 +1,6 @@
 # Ator cooperativo independente
 
-Estado: código experimental de integração adicionado em `integration/shipwright/CoopAvatarActor.cpp` e `.hpp`. O núcleo independente inclui um adaptador testável de movimento. O código dependente do engine ainda não foi compilado em um fork Shipwright nem validado em jogo; não declarar multiplayer jogável.
+Estado: código experimental de integração adicionado em `integration/shipwright/CoopAvatarActor.cpp`, `.hpp` e `PartyRuntimeBridge.cpp`. O bridge registra o runtime no hook `OnGameFrameUpdate`, lê o `LUS::ControlDeck` e a resolução da janela do libultraship. O código dependente do engine ainda não foi compilado em um fork Shipwright nem validado em jogo; não declarar multiplayer jogável.
 
 ## Estratégia implementada
 
@@ -18,15 +18,23 @@ No callback do ator, a velocidade aproxima-se do alvo com aceleração limitada 
 
 A animação atual avança por `SkelAnime_Update` e usa o modelo Player inicializado. Ainda não há transições completas entre idle, corrida, salto e ações contextuais.
 
+## Hook do runtime
+
+`PartyRuntimeBridge.cpp` instala um callback `GameInteractor::OnGameFrameUpdate` via `RegisterShipInitFunc`. A ativação é controlada pela CVar `gEnhancements.Ocarina4TimeEnabled` (padrão `0`, desligado). `gEnhancements.Ocarina4TimeDisplayMode` escolhe `0 = SplitScreen` e `1 = SingleScreen`. A interface visual para alterar essas opções ainda não foi implementada.
+
+O hook obtém `LUS::ControlDeck` por `Ship::Context::GetControlDeck()`, lê os pads e a máscara de controles conectados e consulta a resolução com `GetWindow()->GetWidth()/GetHeight()`. Ele é executado no fim da atualização do jogo; o input do avatar secundário é consumido na próxima atualização de atores, com latência de até um frame.
+
+Os IDs são fixos por porta: jogador 0 = porta 0, jogador 1 = porta 1 e assim por diante. A porta 0 é registrada automaticamente enquanto estiver conectada, sem consumir Start, pois o jogo original continua usando Start para abrir o pause do Link. Portas 1–3 entram ao pressionar Start; o evento de entrada é removido apenas dessas portas.
+
 ## Contrato de integração
 
-O fork deve incluir os dois arquivos de `integration/shipwright` no target de código C++ do Shipwright e chamar:
+O fork deve incluir `CoopAvatarActor.cpp` e `PartyRuntimeBridge.cpp` no target de código C++ do Shipwright, além do núcleo `ocarina_4_time_core`. O bridge já registra e chama automaticamente:
 
 ```cpp
 Ocarina4Time::CoopAvatarActor_Sync(play, partyRuntime);
 ```
 
-A chamada deve ocorrer uma vez por frame na thread principal do jogo, depois de `PartyRuntime::Tick()` produzir os contextos atuais e antes da próxima atualização dos atores. Ela gerencia somente jogadores secundários (IDs 1–3). O ID 0 continua sendo o Link original. Para cada jogador ativo, registra o ator se necessário, cria-o ao lado do Link, entrega seu input e yaw de câmera e publica a posição/velocidade do ator no contexto do núcleo. Quando o slot deixa de estar ativo, o ator auxiliar é morto.
+O callback do bridge ocorre uma vez por frame na thread principal do jogo, no hook `OnGameFrameUpdate`, depois da atualização atual. Os avatares recebem o input no update de atores seguinte. Ela gerencia somente jogadores secundários (IDs 1–3). O ID 0 continua sendo o Link original. Para cada jogador ativo, registra o ator se necessário, cria-o ao lado do Link, entrega seu input e yaw de câmera e publica a posição/velocidade do ator no contexto do núcleo. Quando o slot deixa de estar ativo, o ator auxiliar é morto.
 
 O repositório principal ainda não contém um ponto de chamada automático dentro do loop do Shipwright.
 
