@@ -1,15 +1,16 @@
 # Integração com Shipwright
 
-## Ciclo completo do núcleo 0.7.0
+## Ciclo completo do núcleo 0.8.0
 
 `party::PartyRuntime` agora reúne as etapas que antes precisavam ser conectadas manualmente: amostra o `LUS::ControlDeck` uma única vez por frame, processa o lobby e desconexões, traduz os inputs dos jogadores, sincroniza `PlayerContextRegistry` e atualiza os rigs de câmera.
 
-O objeto `PartyRuntime` precisa manter sua vida útil durante a sessão local. Não o recrie dentro do callback de frame, porque ele possui histórico de borda dos botões, slots de jogadores e estado das câmeras.
+O objeto `PartyRuntime` precisa manter sua vida útil durante a sessão local. Não o recrie dentro do callback de frame, porque ele possui histórico de borda dos botões, slots de jogadores, modo de exibição e estado das câmeras.
+
+O modo de exibição é definido pela opção de configuração do jogo através de `partyRuntime.SetDisplayMode(party::DisplayMode::SingleScreen)` ou `party::DisplayMode::SplitScreen`. A escolha é consultada com `GetDisplayMode()` para refletir o estado atual no menu. A lógica está pronta no núcleo, mas a opção visual e a persistência da preferência ainda não foram ligadas à interface de configurações do Shipwright.
 
 Exemplo pretendido no fork:
 
 ```cpp
-// Persistent state owned by the local multiplayer subsystem.
 party::PartyRuntime partyRuntime;
 
 // Called once per game frame after the platform has updated controller pads.
@@ -17,15 +18,8 @@ auto baseDeck = Ship::Context::GetRawInstance()->GetControlDeck();
 auto lusDeck = std::dynamic_pointer_cast<LUS::ControlDeck>(baseDeck);
 if (lusDeck != nullptr) {
     const auto frame = partyRuntime.Tick(*lusDeck, outputWidth, outputHeight, deltaSeconds);
-
-    for (std::uint8_t playerId = 0; playerId < party::kMaxLocalPlayers; ++playerId) {
-        const party::PlayerContext* context = partyRuntime.GetContexts().Get(playerId);
-        if (context == nullptr) {
-            continue;
-        }
-        // Route context->input to a cooperative actor/controller implementation.
-        // The current code does not yet create or update a second Link actor.
-    }
+    // frame.displayMode selects which camera/viewport path the renderer must use.
+    // In SingleScreen, render the shared world once using sharedCameraPose.
 }
 ```
 
@@ -37,14 +31,14 @@ O exemplo é uma integração proposta para o fork, não uma chamada já inserid
 - Permite entrada por Start e remove esse evento no mesmo frame para não disparar o menu.
 - Remove o jogador cuja porta desconectou e limpa somente seu contexto.
 - Gera `PlayerFrameInput` para cada slot ativo, com os analógicos e eventos já normalizados.
-- Atualiza os viewports de acordo com a quantidade de jogadores ativos.
-- Atualiza cada câmera a partir do input e do estado do jogador correspondente.
+- Atualiza os viewports de acordo com a quantidade de jogadores ativos e o modo escolhido.
+- Em tela dividida, atualiza cada câmera a partir do input e do estado do jogador correspondente.
+- Em tela única, gera uma câmera de grupo centrada nos participantes, aumenta a distância conforme eles se afastam e usa o jogador ativo de menor ID como controlador da câmera.
 - Mantém um proprietário para as ações globais da campanha.
-- Preserva a última viewport válida se a janela for minimizada, sem interromper o processamento do lobby.
 
 ## Limite do ciclo
 
-`PartyRuntime` é a orquestração do núcleo, não o loop completo de gameplay do Shipwright. Ele não movimenta um ator de jogo, não cria cópias de Link e não substitui todas as leituras globais de `play->state.input[0]`. O `actorToken` nos contextos é apenas uma identidade opaca. A câmera calculada ainda precisa ser aplicada a uma instância real de `Camera`, e os viewports precisam ser usados pelo renderer.
+`PartyRuntime` é a orquestração do núcleo, não o loop completo de gameplay do Shipwright. Ele não movimenta um ator de jogo, não cria cópias de Link e não substitui todas as leituras globais de `play->state.input[0]`. O `actorToken` nos contextos é apenas uma identidade opaca. As poses de câmera ainda precisam ser aplicadas a instâncias reais de `Camera`, e os viewports precisam ser usados pelo renderer. No modo de tela única, o renderer precisa compor a cena compartilhada apenas uma vez; no modo dividido, precisa fazer uma passagem por viewport/câmera.
 
 ## Bloqueio estrutural do jogo
 
@@ -55,13 +49,14 @@ O `DummyPlayer` do Anchor é uma referência para inicialização visual/animaç
 ## Próximas etapas de integração
 
 1. Adicionar `PartyRuntime` ao subsistema do fork e chamar `Tick()` uma única vez por frame.
-2. Implementar um ator cooperativo de teste com ciclo de vida próprio, sem tocar no ator principal, começando por um personagem sem inventário nem ações globais.
-3. Roteá-lo para a porta de controle de seu slot e validar movimento independente no mesmo cenário.
-4. Separar colisão/atualização do segundo personagem dos caminhos globais do jogador principal.
-5. Aplicar `CameraPose` a uma câmera real e testar o alvo/seguimento com duas instâncias.
-6. Configurar viewport/scissor no renderizador e desenhar o mundo em duas regiões.
-7. Migrar diálogos, pause, cutscenes, portas, itens únicos, checkpoints, troca de idade e save/load para uma política cooperativa explícita.
-8. Só então expandir para quatro jogadores.
+2. Adicionar ao menu de configurações as opções Tela única e Tela dividida, ligando-as a `SetDisplayMode()` e persistindo a escolha.
+3. Implementar um ator cooperativo de teste com ciclo de vida próprio, sem tocar no ator principal, começando por um personagem sem inventário nem ações globais.
+4. Roteá-lo para a porta de controle de seu slot e validar movimento independente no mesmo cenário.
+5. Aplicar `CameraPose` a câmeras reais: uma câmera de grupo na tela única e uma câmera por jogador na tela dividida.
+6. Configurar viewport/scissor e composição no renderer para os dois modos.
+7. Separar colisão/atualização do segundo personagem dos caminhos globais do jogador principal.
+8. Migrar diálogos, pause, cutscenes, portas, itens únicos, checkpoints, troca de idade e save/load para uma política cooperativa explícita.
+9. Só então expandir e validar até quatro jogadores.
 
 Não declarar multiplayer funcional até existir build integrada, atores jogáveis reais e teste manual com controles físicos.
 
