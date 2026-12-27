@@ -1,6 +1,7 @@
 #pragma once
 
 #include "party/CharacterMeshBounds.hpp"
+#include "party/CharacterCustomization.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -77,6 +78,23 @@ struct CharacterAssetScanResult {
 // and opening skeleton resources can be expensive on slower devices.
 void ScanCharacterAssetLibrary();
 const CharacterAssetScanResult& GetCharacterAssetScanResult();
+
+// Creates one calibrated catalogue entry from a rigid, completely measured limb.
+// The target bounds and anchors are explicit: the scanner never guesses which
+// source limb corresponds to a Link body slot.
+bool BuildCharacterPartDefinitionFromLimb(
+    const CharacterAssetSkeleton& skeleton,
+    const CharacterAssetLimb& sourceLimb,
+    std::uint16_t partId,
+    party::CharacterPartSlot slot,
+    const std::string& displayName,
+    party::CharacterAttachmentPoint targetAttachment,
+    const party::CharacterBounds& targetBounds,
+    const party::Vec3& sourceAnchor,
+    const party::Vec3& targetAnchor,
+    const party::Vec3& rotationOffsetRadians,
+    std::uint8_t supportedAgeMask,
+    party::CharacterPartDefinition& output);
 
 const char* GetCharacterAssetSkeletonKindName(CharacterAssetSkeletonKind kind);
 const char* GetCharacterAssetLimbKindName(CharacterAssetLimbKind kind);
