@@ -651,6 +651,74 @@ const CharacterAssetScanResult& GetCharacterAssetScanResult() {
     return sCharacterAssetScanResult;
 }
 
+bool BuildCharacterPartDefinitionFromLimb(
+    const CharacterAssetSkeleton& skeleton,
+    const CharacterAssetLimb& sourceLimb,
+    std::uint16_t partId,
+    party::CharacterPartSlot slot,
+    const std::string& displayName,
+    party::CharacterAttachmentPoint targetAttachment,
+    const party::CharacterBounds& targetBounds,
+    const party::Vec3& sourceAnchor,
+    const party::Vec3& targetAnchor,
+    const party::Vec3& rotationOffsetRadians,
+    std::uint8_t supportedAgeMask,
+    party::CharacterPartDefinition& output) {
+    if (partId == party::kNoCharacterPart || skeleton.resourcePath.empty() ||
+        skeleton.displayName.empty() || displayName.empty() ||
+        sourceLimb.hookLimbIndex == 0U ||
+        (sourceLimb.kind != CharacterAssetLimbKind::Standard &&
+         sourceLimb.kind != CharacterAssetLimbKind::Lod) ||
+        !sourceLimb.hasDisplayList || sourceLimb.requiresSpecializedRenderer ||
+        !sourceLimb.vertexBoundsComplete || !sourceLimb.vertexBounds.IsValid() ||
+        supportedAgeMask == 0U ||
+        (supportedAgeMask & static_cast<std::uint8_t>(
+            ~(party::kCharacterSupportsChild | party::kCharacterSupportsAdult))) != 0U ||
+        std::string(party::GetCharacterPartSlotName(slot)) == "Unknown" ||
+        std::string(party::GetCharacterAttachmentPointName(targetAttachment)) == "Unknown") {
+        return false;
+    }
+
+    const auto canonicalLimb = std::find_if(
+        skeleton.limbs.begin(), skeleton.limbs.end(),
+        [&sourceLimb](const CharacterAssetLimb& candidate) {
+            return candidate.hookLimbIndex == sourceLimb.hookLimbIndex &&
+                   candidate.resourcePath == sourceLimb.resourcePath;
+        });
+    if (canonicalLimb == skeleton.limbs.end() ||
+        !canonicalLimb->vertexBoundsComplete || !canonicalLimb->vertexBounds.IsValid()) {
+        return false;
+    }
+
+    const party::CharacterBounds sourceBounds{
+        canonicalLimb->vertexBounds.minimum,
+        canonicalLimb->vertexBounds.maximum,
+    };
+    party::CharacterPartMeshFragment fragment{};
+    if (!party::CreateCharacterPartMeshFragment(
+            canonicalLimb->hookLimbIndex, targetAttachment, sourceBounds, targetBounds,
+            sourceAnchor, targetAnchor, rotationOffsetRadians, fragment)) {
+        return false;
+    }
+
+    party::CharacterPartDefinition candidate{};
+    candidate.id = partId;
+    candidate.slot = slot;
+    candidate.displayName = displayName;
+    candidate.sourceModelName = skeleton.displayName;
+    candidate.sourceSkeletonPath = skeleton.resourcePath;
+    candidate.supportedAgeMask = supportedAgeMask;
+    candidate.meshes.push_back(std::move(fragment));
+
+    party::CharacterPartCatalog validator;
+    if (!validator.RegisterPart(candidate)) {
+        return false;
+    }
+
+    output = std::move(candidate);
+    return true;
+}
+
 const char* GetCharacterAssetSkeletonKindName(CharacterAssetSkeletonKind kind) {
     switch (kind) {
         case CharacterAssetSkeletonKind::Normal:
