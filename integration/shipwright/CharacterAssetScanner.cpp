@@ -124,6 +124,8 @@ CharacterAssetLimb BuildLimbRecord(const std::string& limbPath,
     record.kind = ConvertLimbKind(limb.limbType);
     record.hasDisplayList = HasDisplayList(limb);
     record.requiresSkinning = limb.limbType == SOH::LimbType::Skin;
+    record.requiresSpecializedRenderer =
+        limb.limbType == SOH::LimbType::Skin || limb.limbType == SOH::LimbType::Curve;
 
     switch (limb.limbType) {
         case SOH::LimbType::Standard:
@@ -191,10 +193,14 @@ bool TryReadSkeleton(const std::string& path, CharacterAssetSkeleton& output) {
         // is passed to callbacks as limb 1.
         const std::uint16_t hookIndex = static_cast<std::uint16_t>(limbIndex + 1U);
         CharacterAssetLimb record = BuildLimbRecord(limbPath, hookIndex, *limb);
-        if (record.hasDisplayList && !record.requiresSkinning) {
+        if (record.hasDisplayList && !record.requiresSpecializedRenderer &&
+            (record.kind == CharacterAssetLimbKind::Standard || record.kind == CharacterAssetLimbKind::Lod)) {
             ++candidate.drawableLimbCount;
-        } else if (record.hasDisplayList && record.requiresSkinning) {
-            ++candidate.skinnedLimbCount;
+        } else if (record.hasDisplayList && record.requiresSpecializedRenderer) {
+            ++candidate.specializedLimbCount;
+            if (record.requiresSkinning) {
+                ++candidate.skinnedLimbCount;
+            }
         }
         candidate.limbs.push_back(std::move(record));
     }
