@@ -22,6 +22,8 @@ party::CharacterPartDefinition MakeHeadPart(std::uint16_t id = 101U) {
     mesh.sourceBounds.maximum = {20.0F, 30.0F, 18.0F};
     mesh.targetBounds.minimum = {-15.0F, -22.0F, -14.0F};
     mesh.targetBounds.maximum = {15.0F, 22.0F, 14.0F};
+    mesh.sourceModelName = "object_goron";
+    mesh.sourceSkeletonPath = "objects/object_goron/gGoronSkel";
     mesh.sourceDisplayListPath = "objects/object_goron/gGoronHeadDL";
     mesh.secondaryDisplayListPath = "objects/object_goron/gGoronHeadLOD_DL";
     mesh.sourceAnchor = {0.0F, 0.0F, 0.0F};
@@ -57,13 +59,39 @@ int main() {
     assert(assembly.meshes[0].slot == CharacterPartSlot::Head);
     assert(assembly.meshes[0].sourceLimbIndex == 3U);
     assert(assembly.meshes[0].targetAttachment == CharacterAttachmentPoint::Head);
-    assert(assembly.meshes[0].sourceSkeletonPath == MakeHeadPart().sourceSkeletonPath);
+    assert(assembly.meshes[0].sourceModelName == "object_goron");
+    assert(assembly.meshes[0].sourceSkeletonPath == "objects/object_goron/gGoronSkel");
     assert(assembly.meshes[0].sourceDisplayListPath == "objects/object_goron/gGoronHeadDL");
     assert(assembly.meshes[0].secondaryDisplayListPath == "objects/object_goron/gGoronHeadLOD_DL");
     assert(std::fabs(assembly.meshes[0].fit.scale.x - (44.0F / 60.0F)) < 0.0001F);
     assert(std::fabs(assembly.meshes[0].fit.translation.x) < 0.0001F);
     assert(std::fabs(assembly.meshes[0].fit.translation.y) < 0.0001F);
     assert(std::fabs(assembly.meshes[0].fit.rotationRadians.y) < 0.0001F);
+
+    CharacterPartDefinition compositePart = MakeHeadPart(102U);
+    CharacterPartMeshFragment secondDonor = compositePart.meshes.front();
+    secondDonor.sourceLimbIndex = 8U;
+    secondDonor.sourceModelName = "object_gerudo";
+    secondDonor.sourceSkeletonPath = "objects/object_gerudo/gGerudoSkel";
+    secondDonor.targetAttachment = CharacterAttachmentPoint::LeftShoulder;
+    secondDonor.sourceDisplayListPath = "objects/object_gerudo/gGerudoShoulderDL";
+    secondDonor.secondaryDisplayListPath.clear();
+    compositePart.displayName = "Composite armour";
+    compositePart.sourceModelName = "composite";
+    compositePart.sourceSkeletonPath.clear();
+    compositePart.meshes.push_back(secondDonor);
+    assert(catalog.RegisterPart(compositePart));
+    CharacterAppearance compositeAppearance{};
+    compositeAppearance.partIds[static_cast<std::size_t>(CharacterPartSlot::Head)] = 102U;
+    CharacterAssembly compositeAssembly{};
+    assert(BuildCharacterAssembly(compositeAppearance, CharacterAge::Adult,
+                                  catalog, compositeAssembly));
+    assert(compositeAssembly.meshes.size() == 2U);
+    assert(compositeAssembly.meshes[0].sourceSkeletonPath !=
+           compositeAssembly.meshes[1].sourceSkeletonPath);
+    assert(compositeAssembly.meshes[1].sourceModelName == "object_gerudo");
+    assert(compositeAssembly.meshes[1].sourceDisplayListPath ==
+           "objects/object_gerudo/gGerudoShoulderDL");
 
     CharacterFitTransform fit{};
     CharacterPartMeshFragment generatedFragment{};
