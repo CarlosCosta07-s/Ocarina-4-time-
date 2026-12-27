@@ -1,7 +1,6 @@
 #pragma once
 
 #include "party/Types.hpp"
-#include "party/CharacterMeshBounds.hpp"
 
 #include <array>
 #include <cstddef>
