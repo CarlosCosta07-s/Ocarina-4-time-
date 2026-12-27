@@ -107,6 +107,14 @@ void OnlineRelayClient::OnConnected() {
 void OnlineRelayClient::OnDisconnected() {
     mReady.store(false);
     mLocalPeerId.store(0U);
+    {
+        std::lock_guard<std::mutex> lock(mIncomingMutex);
+        mIncomingPackets.clear();
+    }
+    {
+        std::lock_guard<std::mutex> lock(mOutgoingMutex);
+        mOutgoingPackets.clear();
+    }
 }
 
 void OnlineRelayClient::OnIncomingJson(nlohmann::json payload) {
