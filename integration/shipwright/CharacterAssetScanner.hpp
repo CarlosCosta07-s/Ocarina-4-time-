@@ -30,6 +30,7 @@ struct CharacterAssetLimb {
     CharacterAssetLimbKind kind = CharacterAssetLimbKind::Unsupported;
     bool hasDisplayList = false;
     bool requiresSkinning = false;
+    bool requiresSpecializedRenderer = false;
     std::int16_t jointX = 0;
     std::int16_t jointY = 0;
     std::int16_t jointZ = 0;
@@ -42,6 +43,7 @@ struct CharacterAssetSkeleton {
     std::uint16_t limbCount = 0U;
     std::uint16_t drawableLimbCount = 0U;
     std::uint16_t skinnedLimbCount = 0U;
+    std::uint16_t specializedLimbCount = 0U;
     std::vector<CharacterAssetLimb> limbs{};
 };
 
