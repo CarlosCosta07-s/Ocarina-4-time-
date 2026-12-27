@@ -264,6 +264,15 @@ int main() {
     assert(remoteContext->camera.initialized);
     assert(remoteContext->actorToken == 0x1234U);
 
+    // Removing an online peer must clear its remote context without resetting
+    // the local Link context or relying on a full PartyRuntime reset.
+    deck.connectedPorts = 0x01U;
+    assert(runtime.GetOnlineSession().RemoveRemotePlayer(1U, 200U));
+    const PartyFrameResult afterRemoteDisconnect = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(afterRemoteDisconnect.activePlayers == 1U);
+    assert(runtime.GetContexts().Get(0U) != nullptr);
+    assert(runtime.GetContexts().Get(1U) == nullptr);
+
     runtime.Reset();
     assert(!runtime.GetOnlineSession().IsInRoom());
     assert(runtime.GetContexts().GetActiveCount() == 0U);
