@@ -192,6 +192,36 @@ void CharacterPartCatalog::Clear() {
     mParts.clear();
 }
 
+bool CreateCharacterPartMeshFragment(std::uint16_t sourceLimbIndex,
+                                     CharacterAttachmentPoint targetAttachment,
+                                     const CharacterBounds& sourceBounds,
+                                     const CharacterBounds& targetBounds,
+                                     const Vec3& sourceAnchor,
+                                     const Vec3& targetAnchor,
+                                     const Vec3& rotationOffsetRadians,
+                                     CharacterPartMeshFragment& output) {
+    if (sourceLimbIndex == 0U || !IsValidAttachment(targetAttachment)) {
+        return false;
+    }
+
+    CharacterPartMeshFragment candidate{};
+    candidate.sourceLimbIndex = sourceLimbIndex;
+    candidate.targetAttachment = targetAttachment;
+    candidate.sourceBounds = sourceBounds;
+    candidate.targetBounds = targetBounds;
+    candidate.sourceAnchor = sourceAnchor;
+    candidate.targetAnchor = targetAnchor;
+    candidate.rotationOffsetRadians = rotationOffsetRadians;
+
+    CharacterFitTransform validation{};
+    if (!ComputeCharacterFitTransform(candidate, validation)) {
+        return false;
+    }
+
+    output = candidate;
+    return true;
+}
+
 bool ComputeCharacterFitTransform(const CharacterPartMeshFragment& fragment,
                                   CharacterFitTransform& output) {
     Vec3 sourceExtent{};
