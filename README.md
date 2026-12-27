@@ -2,7 +2,7 @@
 
 Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
 
-> Estado atual: núcleo experimental 0.7.0. Esta versão acrescenta `PartyRuntime`, que orquestra o ciclo completo de entrada, lobby, sincronização dos contextos e atualização das câmeras por frame. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
+> Estado atual: núcleo experimental 0.8.0. Esta versão acrescenta a escolha entre tela única compartilhada e tela dividida, com câmera de grupo e preservação dos controles individuais. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
 
 ## Recursos do núcleo independente
 
@@ -11,6 +11,9 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 - Amostragem de quatro portas compatíveis com OSContPad e entradas individuais para cada jogador.
 - Adaptador `ShipwrightInputAdapter` para `LUS::ControlDeck::GetPads()` + `Ship::ControlDeck::GetControllerBits()`.
 - `PartyRuntime` para amostrar uma vez por frame, processar eventos do lobby, produzir os inputs individuais, sincronizar contextos e atualizar câmeras.
+- Modo de apresentação selecionável em runtime: `SingleScreen` (câmera compartilhada) ou `SplitScreen` (câmeras individuais).
+- Câmera de grupo na tela única: acompanha o centro dos jogadores e aumenta a distância conforme eles se afastam; o jogador ativo com menor ID controla a rotação pelo analógico direito.
+- Mudança entre tela única e dividida sem reiniciar a sessão nem fundir os inputs dos jogadores.
 - Histórico de botões isolado por porta, com tratamento de desconexão/reconexão e máscaras/arrays incompletos.
 - Contextos persistentes por slot com input, estado de jogador, câmera, viewport e token de ator independente.
 - Proteção contra vincular o mesmo token de ator a dois jogadores.
@@ -26,6 +29,9 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 | Entrada individual por porta | Implementada e testada |
 | Adaptador do ControlDeck do Shipwright/libultraship | Implementado no núcleo e testado com mock compatível com OSContPad |
 | Ciclo por frame (entrada → lobby → contexto → câmera) | Implementado e testado no núcleo |
+| Seleção de tela única ou tela dividida via API do runtime | Implementada e testada no núcleo |
+| Câmera compartilhada com enquadramento dinâmico do grupo | Implementada e testada no núcleo |
+| Opção visual no menu de configurações do jogo | Pendente de integração no Shipwright |
 | Contextos independentes por jogador | Implementados e testados no núcleo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
@@ -53,7 +59,7 @@ Os cinco executáveis de teste mantêm as asserções ativas também em Release.
 
 O núcleo agora organiza dados para um personagem por jogador, mas não cria cópias reais do Link. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token de ator é apenas uma identidade opaca; não é dereferenciado nem possui o ator.
 
-Consulte docs/INPUT_PIPELINE.md, docs/PLAYER_CONTEXTS.md, docs/UPSTREAM_ARCHITECTURE.md e docs/SHIPWRIGHT_INTEGRATION.md.
+Consulte docs/INPUT_PIPELINE.md, docs/PARTY_RUNTIME.md, docs/DISPLAY_MODES.md, docs/PLAYER_CONTEXTS.md, docs/UPSTREAM_ARCHITECTURE.md e docs/SHIPWRIGHT_INTEGRATION.md.
 
 ## Regras
 
