@@ -148,7 +148,7 @@ void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
     // Shipwright owns gravity and scene collision.
     Actor_MoveXZGravity(actor);
     Actor_UpdateBgCheckInfo(play, actor, 26.0F, 6.0F, 100.0F, 7);
-    SkelAnime_Update(&player->skelAnime);
+    LinkAnimation_Update(play, &player->skelAnime);
 }
 
 void CoopAvatarActor_Draw(Actor* actor, PlayState* play) {
