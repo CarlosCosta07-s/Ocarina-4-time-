@@ -42,6 +42,7 @@ struct CharacterAssetStaticMesh {
     std::string objectFolder{};
     std::size_t instructionCount = 0U;
     bool isCustomAsset = false;
+    bool referencedBySkeleton = false;
 };
 
 struct CharacterAssetSkeleton {
