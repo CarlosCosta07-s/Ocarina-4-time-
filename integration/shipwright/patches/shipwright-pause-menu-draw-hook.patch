@@ -1,5 +1,4 @@
 diff --git a/soh/soh/Enhancements/game-interactor/GameInteractor_HookTable.h b/soh/soh/Enhancements/game-interactor/GameInteractor_HookTable.h
-index a0e2a65..608c52c 100644
 --- a/soh/soh/Enhancements/game-interactor/GameInteractor_HookTable.h
 +++ b/soh/soh/Enhancements/game-interactor/GameInteractor_HookTable.h
 @@ -65,5 +65,6 @@
@@ -10,7 +9,6 @@ index a0e2a65..608c52c 100644
  DEFINE_HOOK(OnMinimapDraw, ());
  DEFINE_HOOK(OnMinimapDrawCompassIcons, ());
 diff --git a/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.cpp b/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.cpp
-index dc8357f..5149851 100644
 --- a/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.cpp
 +++ b/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.cpp
 @@ -312,6 +312,10 @@ void GameInteractor_ExecuteOnKaleidoscopeUpdate(int16_t inDungeonScene) {
@@ -25,7 +23,6 @@ index dc8357f..5149851 100644
      GameInteractor::Instance->ExecuteHooks<GameInteractor::OnMinimapDraw>();
  }
 diff --git a/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.h b/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.h
-index de4bb2e..c9328a7 100644
 --- a/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.h
 +++ b/soh/soh/Enhancements/game-interactor/GameInteractor_Hooks.h
 @@ -70,5 +70,6 @@
@@ -36,7 +33,6 @@ index de4bb2e..c9328a7 100644
  void GameInteractor_ExecuteOnMinimapDraw();
  void GameInteractor_ExecuteOnMinimapDrawCompassIcons();
 diff --git a/soh/src/code/z_play.c b/soh/src/code/z_play.c
-index 78e2b7c..0e01e1d 100644
 --- a/soh/src/code/z_play.c
 +++ b/soh/src/code/z_play.c
 @@ -1287,6 +1287,7 @@
