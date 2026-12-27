@@ -92,15 +92,14 @@ bool BuildCharacterLimbDisplayList(PlayState* play,
     }
 
     const party::CharacterAssembly& assembly = sAssemblies[0];
-    std::array<const party::ResolvedCharacterMesh*, party::kCharacterPartSlotCount> selected{};
     std::array<Gfx*, party::kCharacterPartSlotCount> donorDisplayLists{};
+    std::array<Mtx*, party::kCharacterPartSlotCount> donorTransforms{};
     std::size_t selectedCount = 0U;
-    std::size_t loadedCount = 0U;
     bool replaceOriginal = false;
 
     for (const party::ResolvedCharacterMesh& mesh : assembly.meshes) {
         if (GetPlayerLimbIndex(mesh.targetAttachment) != limbIndex ||
-            selectedCount >= selected.size()) {
+            selectedCount >= donorDisplayLists.size()) {
             continue;
         }
 
@@ -109,32 +108,6 @@ bool BuildCharacterLimbDisplayList(PlayState* play,
             continue;
         }
 
-        selected[selectedCount] = &mesh;
-        donorDisplayLists[selectedCount] = donor;
-        replaceOriginal = replaceOriginal || mesh.replaceTargetLimb;
-        ++selectedCount;
-        ++loadedCount;
-    }
-
-    if (loadedCount == 0U) {
-        return false;
-    }
-
-    const bool drawOriginal = originalDisplayList != nullptr && !replaceOriginal;
-    const std::size_t commandCount = (drawOriginal ? 1U : 0U) + (loadedCount * 3U) + 1U;
-    auto* wrapper = static_cast<Gfx*>(Graph_Alloc(
-        play->state.gfxCtx, commandCount * sizeof(Gfx)));
-    if (wrapper == nullptr) {
-        return false;
-    }
-
-    Gfx* cursor = wrapper;
-    if (drawOriginal) {
-        gSPDisplayList(cursor++, originalDisplayList);
-    }
-
-    for (std::size_t index = 0U; index < selectedCount; ++index) {
-        const party::ResolvedCharacterMesh& mesh = *selected[index];
         auto* transform = static_cast<Mtx*>(Graph_Alloc(play->state.gfxCtx, sizeof(Mtx)));
         if (transform == nullptr) {
             continue;
@@ -153,9 +126,35 @@ bool BuildCharacterLimbDisplayList(PlayState* play,
         MATRIX_TOMTX(transform);
         Matrix_Pop();
 
+        donorDisplayLists[selectedCount] = donor;
+        donorTransforms[selectedCount] = transform;
+        replaceOriginal = replaceOriginal || mesh.replaceTargetLimb;
+        ++selectedCount;
+    }
+
+    if (selectedCount == 0U) {
+        return false;
+    }
+
+    // Do not suppress the vanilla limb until every donor transform needed for
+    // this frame has a valid allocation.
+    const bool drawOriginal = originalDisplayList != nullptr && !replaceOriginal;
+    const std::size_t commandCount = (drawOriginal ? 1U : 0U) + (selectedCount * 3U) + 1U;
+    auto* wrapper = static_cast<Gfx*>(Graph_Alloc(
+        play->state.gfxCtx, commandCount * sizeof(Gfx)));
+    if (wrapper == nullptr) {
+        return false;
+    }
+
+    Gfx* cursor = wrapper;
+    if (drawOriginal) {
+        gSPDisplayList(cursor++, originalDisplayList);
+    }
+
+    for (std::size_t index = 0U; index < selectedCount; ++index) {
         // The limb's native joint matrix is already active when this wrapper
         // executes. Push+multiply applies the donor fit in that local space.
-        gSPMatrix(cursor++, transform, G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_PUSH);
+        gSPMatrix(cursor++, donorTransforms[index], G_MTX_MODELVIEW | G_MTX_MUL | G_MTX_PUSH);
         gSPDisplayList(cursor++, donorDisplayLists[index]);
         gSPPopMatrix(cursor++, G_MTX_MODELVIEW);
     }
