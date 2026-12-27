@@ -79,6 +79,101 @@ float ReadJsonFloat(const nlohmann::json& object, const char* key, float fallbac
     }
 }
 
+template <typename IntegerType>
+bool ReadJsonInteger(const nlohmann::json& value, IntegerType& output) {
+    if (!value.is_number_integer()) {
+        return false;
+    }
+    try {
+        const std::int64_t number = value.get<std::int64_t>();
+        if (number < static_cast<std::int64_t>(std::numeric_limits<IntegerType>::lowest()) ||
+            number > static_cast<std::int64_t>(std::numeric_limits<IntegerType>::max())) {
+            return false;
+        }
+        output = static_cast<IntegerType>(number);
+        return true;
+    } catch (...) {
+        return false;
+    }
+}
+
+bool ReadJsonShortVec3(const nlohmann::json& object, party::ShortVec3& output) {
+    if (!object.is_object() || !object.contains("x") || !object.contains("y") || !object.contains("z")) {
+        return false;
+    }
+    return ReadJsonInteger(object["x"], output.x) && ReadJsonInteger(object["y"], output.y) &&
+           ReadJsonInteger(object["z"], output.z);
+}
+
+bool ParseRemoteVisualState(const nlohmann::json& packet, party::RemotePlayerVisualState& visual) {
+    int linkAge = 1;
+    if (!packet.contains("linkAge") || !ReadJsonInteger(packet["linkAge"], linkAge) ||
+        linkAge < 0 || linkAge > 1) {
+        return false;
+    }
+    visual.linkAge = static_cast<std::uint8_t>(linkAge);
+
+    const auto jointTable = packet.find("jointTable");
+    if (jointTable == packet.end() || !jointTable->is_array() ||
+        jointTable->size() != party::kRemoteSkeletonLimbCount * 3U) {
+        return false;
+    }
+    for (std::size_t i = 0; i < party::kRemoteSkeletonLimbCount; ++i) {
+        if (!ReadJsonInteger((*jointTable)[i * 3U], visual.jointTable[i].x) ||
+            !ReadJsonInteger((*jointTable)[i * 3U + 1U], visual.jointTable[i].y) ||
+            !ReadJsonInteger((*jointTable)[i * 3U + 2U], visual.jointTable[i].z)) {
+            return false;
+        }
+    }
+
+    if (!packet.contains("prevTransl") ||
+        !ReadJsonShortVec3(packet["prevTransl"], visual.previousTranslation) ||
+        !packet.contains("upperLimbRot") ||
+        !ReadJsonShortVec3(packet["upperLimbRot"], visual.upperLimbRotation)) {
+        return false;
+    }
+
+    int movementFlags = 0;
+    int currentBoots = 0;
+    int currentShield = 0;
+    int currentTunic = 0;
+    int buttonItem0 = 0;
+    int itemAction = -1;
+    int heldItemAction = -1;
+    int modelGroup = 0;
+    if (!ReadJsonInteger(packet.value("movementFlags", nlohmann::json{}), movementFlags) ||
+        !ReadJsonInteger(packet.value("currentBoots", nlohmann::json{}), currentBoots) ||
+        !ReadJsonInteger(packet.value("currentShield", nlohmann::json{}), currentShield) ||
+        !ReadJsonInteger(packet.value("currentTunic", nlohmann::json{}), currentTunic) ||
+        !ReadJsonInteger(packet.value("buttonItem0", nlohmann::json{}), buttonItem0) ||
+        !ReadJsonInteger(packet.value("itemAction", nlohmann::json{}), itemAction) ||
+        !ReadJsonInteger(packet.value("heldItemAction", nlohmann::json{}), heldItemAction) ||
+        !ReadJsonInteger(packet.value("modelGroup", nlohmann::json{}), modelGroup)) {
+        return false;
+    }
+    if (movementFlags < 0 || movementFlags > 255 || currentBoots < 0 || currentBoots > 255 ||
+        currentShield < 0 || currentShield > 255 || currentTunic < 0 || currentTunic > 255 ||
+        buttonItem0 < 0 || buttonItem0 > 255 || itemAction < -128 || itemAction > 127 ||
+        heldItemAction < -128 || heldItemAction > 127 || modelGroup < 0 || modelGroup > 255) {
+        return false;
+    }
+
+    visual.movementFlags = static_cast<std::uint8_t>(movementFlags);
+    visual.currentBoots = static_cast<std::uint8_t>(currentBoots);
+    visual.currentShield = static_cast<std::uint8_t>(currentShield);
+    visual.currentTunic = static_cast<std::uint8_t>(currentTunic);
+    visual.buttonItem0 = static_cast<std::uint8_t>(buttonItem0);
+    visual.itemAction = static_cast<std::int8_t>(itemAction);
+    visual.heldItemAction = static_cast<std::int8_t>(heldItemAction);
+    visual.modelGroup = static_cast<std::uint8_t>(modelGroup);
+
+    if (!ReadJsonInteger(packet.value("unk_862", nlohmann::json{}), visual.unknown862)) {
+        return false;
+    }
+    visual.unknown85C = ReadJsonFloat(packet, "unk_85C");
+    return std::isfinite(visual.unknown85C) && std::fabs(visual.unknown85C) <= 100000.0F;
+}
+
 void ResetOnlineState() {
     sOnlineRelay.Disconnect();
     sOnlineStarted = false;
@@ -202,6 +297,10 @@ void UpdateOnlineRelay() {
             snapshot.player.facingX = ReadJsonFloat(facing, "x");
             snapshot.player.facingZ = ReadJsonFloat(facing, "z");
             snapshot.player.motion = party::PlayerMotion::Free;
+            if (!ParseRemoteVisualState(packet, snapshot.visual)) {
+                continue;
+            }
+            snapshot.hasVisualState = true;
 
             const auto currentScene = static_cast<std::uint16_t>(gPlayState->sceneNum);
             const auto currentRoom = static_cast<std::int16_t>(gPlayState->roomCtx.curRoom.num);
@@ -266,6 +365,35 @@ void SendLocalOnlineState() {
     };
     packet["facing"] = {{"x", facingX}, {"z", facingZ}};
     packet["motion"] = static_cast<std::uint8_t>(party::PlayerMotion::Free);
+    packet["linkAge"] = gSaveContext.linkAge;
+
+    std::array<int, party::kRemoteSkeletonLimbCount * 3U> jointTable{};
+    for (std::size_t i = 0; i < party::kRemoteSkeletonLimbCount; ++i) {
+        jointTable[i * 3U] = player->skelAnime.jointTable[i].x;
+        jointTable[i * 3U + 1U] = player->skelAnime.jointTable[i].y;
+        jointTable[i * 3U + 2U] = player->skelAnime.jointTable[i].z;
+    }
+    packet["jointTable"] = jointTable;
+    packet["prevTransl"] = {
+        {"x", player->skelAnime.prevTransl.x},
+        {"y", player->skelAnime.prevTransl.y},
+        {"z", player->skelAnime.prevTransl.z},
+    };
+    packet["upperLimbRot"] = {
+        {"x", player->upperLimbRot.x},
+        {"y", player->upperLimbRot.y},
+        {"z", player->upperLimbRot.z},
+    };
+    packet["movementFlags"] = player->skelAnime.movementFlags;
+    packet["currentBoots"] = player->currentBoots;
+    packet["currentShield"] = player->currentShield;
+    packet["currentTunic"] = player->currentTunic;
+    packet["buttonItem0"] = gSaveContext.equips.buttonItems[0];
+    packet["itemAction"] = player->itemAction;
+    packet["heldItemAction"] = player->heldItemAction;
+    packet["modelGroup"] = player->modelGroup;
+    packet["unk_862"] = player->unk_862;
+    packet["unk_85C"] = player->unk_85C;
     sOnlineRelay.SendPacket(std::move(packet));
 }
 
