@@ -12,6 +12,8 @@
 #include <ship/Context.h>
 #include <ship/window/Window.h>
 
+#include <spdlog/spdlog.h>
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -267,6 +269,10 @@ void UpdateOnlineRelay() {
                 // This client remains connected to Anchor but is outside the
                 // active game roster. It must not publish snapshots or keep
                 // stale remote avatars alive.
+                if (!sOnlineCapacityRejected) {
+                    SPDLOG_WARN("[Ocarina4Time] Online room is full; only the four earliest "
+                                "Anchor client IDs can join the game session.");
+                }
                 online.Reset();
                 sRemotePeerIds.fill(0U);
                 sOnlineCapacityRejected = true;
@@ -276,6 +282,9 @@ void UpdateOnlineRelay() {
             peers = roster.remotePeerIds;
             if (sOnlineCapacityRejected || !online.IsInRoom() ||
                 online.GetLocalPeerId() != localPeerId || online.GetRoomCode() != roomCode) {
+                if (sOnlineCapacityRejected) {
+                    SPDLOG_INFO("[Ocarina4Time] This client has been admitted to the online game roster.");
+                }
                 sOnlineCapacityRejected = false;
                 online.OpenRoom(roomCode, localPeerId, 0U);
                 sRemotePeerIds.fill(0U);
