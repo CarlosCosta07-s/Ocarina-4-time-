@@ -27,6 +27,10 @@ O mod local precisa estar ativado e todos os participantes precisam usar builds 
 
 ## Personagens modulares — sincronização pendente
 
+O catálogo explorado nesta etapa é local ao cliente. O scanner lê nomes e membros dos recursos instalados, mas não envia os caminhos nem tenta carregá-los vindos de outro peer. A sincronização das aparências modulares continuará pendente até existir um catálogo versionado e IDs estáveis para as peças, para que os clientes possam confirmar que possuem exatamente os mesmos assets.
+
+
+
 O núcleo já representa uma aparência como IDs de peças por slot e monta uma lista validada de fragmentos de malha a partir do catálogo local. A transmissão desses IDs e a verificação de que todos os clientes possuem o mesmo catálogo ainda não foram conectadas ao protocolo online. Não envie caminhos de recursos arbitrários recebidos pela rede para o carregador de assets: a futura mensagem deverá transportar apenas IDs validados de peças, com uma versão/assinatura de catálogo compatível entre participantes.
 
 ## Aparência dos participantes
