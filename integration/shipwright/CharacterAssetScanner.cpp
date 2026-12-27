@@ -662,10 +662,7 @@ bool AppendCharacterAssetLimbToPart(
     party::CharacterPartDefinition& definition) {
     if (skeleton.resourcePath.empty() || skeleton.displayName.empty() ||
         definition.id == party::kNoCharacterPart || definition.displayName.empty() ||
-        sourceLimb.hookLimbIndex == 0U ||
-        supportedAgeMask == 0U) {
-        // supportedAgeMask is validated by the catalogue below; this branch
-        // intentionally handles only source/definition identity.
+        sourceLimb.hookLimbIndex == 0U) {
         return false;
     }
 
