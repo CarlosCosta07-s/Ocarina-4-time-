@@ -1,6 +1,6 @@
 # PartyRuntime
 
-`party::PartyRuntime` é o ponto único de entrada do núcleo para processar um frame de multiplayer local. A partir da versão 0.8.0, ele também mantém a escolha de apresentação entre tela única e tela dividida.
+`party::PartyRuntime` é o ponto único de entrada do núcleo para processar um frame de multiplayer local. A partir da versão 0.8.0, ele também mantém a escolha de apresentação entre tela única e tela dividida. Na versão 0.12.0, passou a processar as ações de agarrar/carregar/arremessar a partir dos botões individuais.
 
 ## Uso com Shipwright
 
@@ -22,8 +22,9 @@ O adaptador lê `GetPads()` e `GetControllerBits()` do ControlDeck. O núcleo pe
 2. Entrada de novos jogadores por Start e remoção de portas desconectadas.
 3. Conversão dos snapshots em `PlayerFrameInput` por slot.
 4. Sincronização de `PlayerContextRegistry` e viewports.
-5. Atualização dos rigs de câmera individuais e, quando necessário, da câmera compartilhada.
-6. Retorno dos eventos de sessão, inputs, quantidade de jogadores e proprietário das ações globais.
+5. Processamento de agarrar/arremessar, escolha do alvo elegível mais próximo, atualização do passageiro e saneamento de vínculos inválidos.
+6. Atualização dos rigs de câmera individuais e, quando necessário, da câmera compartilhada.
+7. Retorno dos eventos de sessão, inputs, quantidade de jogadores e proprietário das ações globais.
 
 `TickPads()` oferece o mesmo fluxo para plataformas ou testes que já tenham snapshots em `ControllerPadArray`.
 
@@ -55,4 +56,5 @@ A API de seleção está implementada no núcleo. O item visual no menu de confi
 - `Tick()` deve ser chamado uma vez por frame; chamadas duplicadas no mesmo frame fazem a detecção de borda avançar duas vezes.
 - O objeto `PartyRuntime` deve persistir entre frames.
 - A saída de janela minimizada preserva o último viewport válido, mas não suspende lobby, inputs ou câmeras.
-- O runtime não cria atores do Shipwright, não aplica câmera ao renderer e não executa movimento de personagem. Essas são etapas de integração posteriores.
+- O runtime processa somente o estado lógico de agarrar/carregar/arremessar; a integração do Shipwright aplica o posicionamento e o impulso aos atores e delega colisão/gravidade ao engine.
+- O runtime não cria atores do Shipwright nem aplica câmera ao renderer. Essas são etapas de integração posteriores.
