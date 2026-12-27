@@ -217,6 +217,41 @@ bool OnlineSession::IsSequenceNewer(std::uint32_t candidate, std::uint32_t curre
     return delta != 0U && delta < 0x80000000U;
 }
 
+OnlineRosterSelection SelectOnlineRoster(const std::vector<std::uint32_t>& peerIds,
+                                         std::uint32_t localPeerId) {
+    OnlineRosterSelection selection{};
+    if (localPeerId == 0U) {
+        return selection;
+    }
+
+    std::vector<std::uint32_t> participants;
+    participants.reserve(peerIds.size() + 1U);
+    for (const std::uint32_t peerId : peerIds) {
+        if (peerId != 0U) {
+            participants.push_back(peerId);
+        }
+    }
+    participants.push_back(localPeerId);
+
+    std::sort(participants.begin(), participants.end());
+    participants.erase(std::unique(participants.begin(), participants.end()), participants.end());
+
+    const std::size_t admittedCount =
+        std::min(participants.size(), static_cast<std::size_t>(kMaxLocalPlayers));
+    for (std::size_t i = 0U; i < admittedCount; ++i) {
+        if (participants[i] == localPeerId) {
+            selection.localPlayerAdmitted = true;
+        } else {
+            selection.remotePeerIds.push_back(participants[i]);
+        }
+    }
+
+    if (!selection.localPlayerAdmitted) {
+        selection.remotePeerIds.clear();
+    }
+    return selection;
+}
+
 bool OnlineSession::IsValidRoomCode(const std::string& roomCode) {
     if (roomCode.size() < 4U || roomCode.size() > 32U) {
         return false;
