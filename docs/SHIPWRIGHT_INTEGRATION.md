@@ -3,13 +3,15 @@
 
 ## Painel de configuração
 
-`integration/shipwright/PartyMenu.cpp` registra `Network → Ocarina 4 Time` usando `RegisterMenuInitFunc`. O painel permite ligar/desligar o runtime, escolher tela dividida ou tela única, configurar host/porta/nome/código de sala, customizar a túnica visual de cada jogador e consultar o estado da conexão Anchor. Ativar online também ativa o runtime principal; desativá-lo desliga a solicitação online. A interface salva as CVars e usa os mesmos campos experimentais documentados em `ONLINE_MULTIPLAYER.md`.
+`integration/shipwright/PartyMenu.cpp` registra `Network → Ocarina 4 Time` com as opções de runtime, modo de tela, host/porta/nome/código de sala e estado da conexão Anchor. A seção de aparência foi removida desse painel para que a edição visual do personagem aconteça dentro do jogo. O painel salva as CVars e mantém os campos experimentais documentados em `ONLINE_MULTIPLAYER.md`.
 
-## Customização de aparência
+## Menu de aparência dentro do jogo
 
-O painel possui uma seção `Character customization` com um seletor independente de túnica para cada slot: usar a túnica equipada, Kokiri (verde), Goron (vermelha) ou Zora (azul). A opção mestre `Ocarina4TimeCustomizationEnabled` ativa a aparência customizada; `Ocarina4TimePlayer1Tunic` até `Ocarina4TimePlayer4Tunic` guardam a seleção de cada jogador. O valor `-1` mantém a túnica equipada.
+`InGameCharacterMenu.cpp` conecta a entrada ao evento `OnKaleidoscopeUpdate` da tela de pausa e desenha o painel pelo ciclo de desenho do jogo. Enquanto a pausa estiver aberta, pressione **L** para abrir ou fechar o painel. Use o direcional para cima/baixo para selecionar um dos quatro espaços de jogador e esquerda/direita para alternar entre túnica equipada, Kokiri, Goron e Zora.
 
-A aplicação é limitada ao ciclo de renderização: `OnPlayDrawBegin` salva temporariamente o campo visual `Player::currentTunic` e aplica o estilo selecionado antes do desenho; `OnPlayDrawEnd` restaura o valor original. `OnPlayDestroy` limpa os ponteiros temporários durante a troca/saída de cena. Dessa forma, o customizador não altera o inventário, o equipamento salvo nem as regras de proteção do jogo. Os slots 2–4 só têm efeito quando seus avatares locais existem. No online, o snapshot transmite a escolha visual do Link local para que os demais clientes usem a mesma aparência.
+O texto usa `GfxPrint`, a fonte gráfica nativa do jogo, com tons dourados, creme e verde. O painel grava as escolhas nas CVars `Ocarina4TimePlayer1Tunic` até `Ocarina4TimePlayer4Tunic`; a primeira alteração ativa `Ocarina4TimeCustomizationEnabled`. O valor `-1` preserva a túnica equipada. A aplicação continua limitada ao ciclo de desenho: `OnPlayDrawBegin` aplica o override visual e `OnPlayDrawEnd` restaura `Player::currentTunic`, sem mudar equipamento salvo, inventário ou proteção.
+
+**Estado real:** o primeiro painel de aparência está implementado no código de integração, mas ainda não foi compilado contra um fork completo do Shipwright nem validado visualmente dentro do jogo. A navegação e os textos também precisam de ajuste com captura real da tela de pausa. Nesta etapa, o painel altera somente a túnica; ele ainda não oferece seleção de cabeça, cabelo, torso, braços, pernas, acessórios ou pré-visualização das peças 3D modulares.
 
 ## Montagem modular de personagem
 
@@ -17,11 +19,11 @@ O núcleo independente agora possui `CharacterPartCatalog` e `CharacterAppearanc
 
 Cada fragmento registra o caminho do esqueleto de origem, o índice do membro de origem, o ponto de encaixe no rig do Link, bounds de origem/destino, âncoras e correção de rotação. `ComputeCharacterFitTransform` calcula escala uniforme sem distorcer as proporções, aplica a rotação aos oito cantos dos bounds, limita a escala pelas margens em torno da âncora de destino e alinha a âncora de origem já rotacionada. As definições declaram compatibilidade com Link criança, adulto ou ambos. A montagem é validada antes de ser entregue ao adaptador para impedir IDs desconhecidos, slots incompatíveis e peças inadequadas à idade selecionada.
 
-**Estado real:** o catálogo, o validador e o cálculo de encaixe já existem no núcleo e têm testes automatizados. Ainda não há um catálogo preenchido com todos os modelos de Ocarina of Time, descoberta visual de peças, extração automática de bounds, editor no menu ou substituição de malhas durante o desenho de Link. Portanto, a montagem 3D completa ainda não está implementada. O próximo passo é o scanner de recursos e um adaptador de renderização que substitua membros do esqueleto sem perder a hierarquia e as animações originais.
+**Estado real:** o catálogo, o validador e o cálculo de encaixe já existem no núcleo e têm testes automatizados. Ainda não há um catálogo preenchido com todos os modelos de Ocarina of Time, extração automática de bounds, pré-visualização ou substituição de malhas durante o desenho de Link. O painel de pausa atual ainda não edita esses 18 slots. A próxima etapa é extrair geometria e bounds com segurança e criar o adaptador de renderização que substitua membros do esqueleto sem perder a hierarquia e as animações originais.
 
-## Explorador de modelos 3D
+## Inspeção técnica de recursos 3D
 
-O menu agora inclui `3D model asset explorer`. A varredura é manual para não causar uma pausa inesperada na inicialização. O scanner enumera `objects/*` e `alt/objects/*` através de `ResourceMgr_ListFiles`, filtra os caminhos que seguem a convenção `g<Name>Skel` e confirma o tipo de recurso `SOH_Skeleton` antes de abrir os membros. Também registra recursos `Fast::ResourceType::DisplayList` cujos nomes terminam em `DL` ou `DList`, incluindo a pasta de objeto, número de comandos e marcação de asset customizado. A varredura cruza os caminhos encontrados nos membros dos esqueletos e marca quais display lists já pertencem a um rig, deixando os recursos não referenciados como candidatos avulsos para inspeção. As variantes originais e `alt/` são mantidas como caminhos distintos.
+O scanner de `CharacterAssetScanner.cpp` permanece como ferramenta de desenvolvimento, não como parte da interface comum do jogador. Ele só aparece no painel de configurações quando `gEnhancements.Ocarina4TimeDeveloperTools=1`; por padrão, fica oculto. A varredura continua manual para não causar uma pausa inesperada na inicialização. A varredura é manual para não causar uma pausa inesperada na inicialização. O scanner enumera `objects/*` e `alt/objects/*` através de `ResourceMgr_ListFiles`, filtra os caminhos que seguem a convenção `g<Name>Skel` e confirma o tipo de recurso `SOH_Skeleton` antes de abrir os membros. Também registra recursos `Fast::ResourceType::DisplayList` cujos nomes terminam em `DL` ou `DList`, incluindo a pasta de objeto, número de comandos e marcação de asset customizado. A varredura cruza os caminhos encontrados nos membros dos esqueletos e marca quais display lists já pertencem a um rig, deixando os recursos não referenciados como candidatos avulsos para inspeção. As variantes originais e `alt/` são mantidas como caminhos distintos.
 
 Para cada esqueleto aceito, o resultado registra caminho do recurso, tipo de rig (Normal/Flex/Curve), número de membros, e para cada membro o índice usado pelos callbacks de desenho (base zero + 1), tipo (Standard/LOD/Skin/Curve), posição de articulação e caminhos das display lists principal/secundária. Só membros Standard e LOD com display list são oferecidos como doadores rígidos imediatos. Membros Curve e Skinned são listados como geometria especial porque exigem processamento de hierarquia/deformação por vértices.
 
@@ -33,7 +35,8 @@ O núcleo C++17 já contém lobby, associação de controles, contextos de jogad
 
 - `CoopAvatarActor.cpp/.hpp`: registra um ator auxiliar na categoria `ACTORCAT_NPC`, usando armazenamento `sizeof(Player)` e callbacks próprios. Não executa `Player_Update`; `GET_PLAYER(play)` continua encontrando o Link principal.
 - `PartyRuntimeBridge.cpp/.hpp`: conecta o `PartyRuntime` aos hooks `GameInteractor::OnGameFrameUpdate` e `OnPlayerUpdate`, lê `LUS::ControlDeck`, dimensão da janela, rede e estado dos atores.
-- `PartyMenu.cpp`: registra `Network → Ocarina 4 Time`, com controles de ativação, layout, customização visual por jogador, explorador de modelos 3D, Anchor e status básico da sala.
+- `PartyMenu.cpp`: registra `Network → Ocarina 4 Time` para runtime, layout e conexão Anchor; a inspeção técnica de assets fica oculta por padrão.
+- `InGameCharacterMenu.cpp/.hpp`: navegação e desenho do primeiro painel de aparência diretamente na tela de pausa.
 - `CharacterAssetScanner.cpp/.hpp`: enumera recursos articulados e os membros com display lists reutilizáveis.
 - `CMakeLists.txt`: anexa os módulos do núcleo, adaptadores e painel ao target `soh`.
 
@@ -53,7 +56,7 @@ A configuração CMake desse manifesto foi verificada em um projeto de teste com
 
 ## Ativação em runtime
 
-O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInteractor::OnGameFrameUpdate`, `OnPlayerUpdate`, `OnPlayDrawBegin`, `OnPlayDrawEnd` e `OnPlayDestroy`. A varredura de modelos é acionada manualmente pelo explorador no menu. O painel `Network → Ocarina 4 Time` controla as opções abaixo:
+O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInteractor::OnGameFrameUpdate`, `OnPlayerUpdate`, `OnKaleidoscopeUpdate`, `OnPlayDrawBegin`, `OnPlayDrawEnd` e `OnPlayDestroy`. O menu de aparência recebe entrada durante a atualização da pausa e é desenhado no fim do ciclo de desenho. A varredura de modelos só aparece quando a CVar de ferramentas de desenvolvedor está ativada. O painel `Network → Ocarina 4 Time` controla as opções abaixo:
 
 - `gEnhancements.Ocarina4TimeEnabled`: padrão `0` (desligado).
 - `gEnhancements.Ocarina4TimeDisplayMode`: `0` para tela dividida e `1` para tela única.
