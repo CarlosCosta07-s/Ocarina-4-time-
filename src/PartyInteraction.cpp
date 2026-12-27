@@ -107,9 +107,10 @@ void SanitizeInteractions(std::vector<PlayerState>& players) {
     }
 }
 
-void UpdateCarriedPlayers(std::vector<PlayerState>& players, float carryOffsetY) {
+void UpdateCarriedPlayers(std::vector<PlayerState>& players, float carryOffsetY, float carryOffsetForward) {
     SanitizeInteractions(players);
-    const float safeOffset = std::isfinite(carryOffsetY) ? carryOffsetY : 0.0F;
+    const float safeOffsetY = std::isfinite(carryOffsetY) ? carryOffsetY : 0.0F;
+    const float safeOffsetForward = std::isfinite(carryOffsetForward) ? carryOffsetForward : 0.0F;
 
     for (PlayerState& player : players) {
         if (player.motion != PlayerMotion::Carried || !player.carriedBy.has_value()) {
