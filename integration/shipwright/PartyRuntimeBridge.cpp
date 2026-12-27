@@ -72,6 +72,10 @@ void TickPartyRuntime() {
     sPartyRuntime.SetDisplayMode(singleScreen ? party::DisplayMode::SingleScreen
                                                : party::DisplayMode::SplitScreen);
 
+    // Publish world-space actor positions first; the runtime uses those positions
+    // to select nearby players for grab/carry/toss actions.
+    CoopAvatarActor_Sync(gPlayState, sPartyRuntime);
+
     // The game update is frame-based; 60 Hz is the native simulation baseline.
     // This hook runs at the end of the current game update, so secondary-player
     // input is consumed by the next actor update (at most one frame later).
