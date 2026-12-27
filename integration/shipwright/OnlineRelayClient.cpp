@@ -1,6 +1,8 @@
 #include "OnlineRelayClient.hpp"
 
 #include <algorithm>
+#include <iterator>
+#include <limits>
 #include <utility>
 
 namespace Ocarina4Time {
@@ -115,7 +117,7 @@ void OnlineRelayClient::OnIncomingJson(nlohmann::json payload) {
                 continue;
             }
             const std::uint64_t peerId = peer.value("clientId", std::uint64_t{0});
-            if (peerId > 0U && peerId <= UINT32_MAX) {
+            if (peerId > 0U && peerId <= std::numeric_limits<std::uint32_t>::max()) {
                 mLocalPeerId.store(static_cast<std::uint32_t>(peerId));
                 mReady.store(true);
             }
