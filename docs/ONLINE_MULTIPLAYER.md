@@ -33,7 +33,7 @@ O mod local precisa estar ativado e todos os participantes precisam usar builds 
 - Cada snapshot inclui sequência, cena, sala, entrada, posição, velocidade e orientação, idade do Link, 24 rotações do esqueleto, deslocamento anterior, rotação do braço superior e dados de equipamento/modelo.
 - O bridge publica snapshots a cada dois frames de jogo (aproximadamente 30 Hz em uma execução estável a 60 Hz).
 - O bridge rejeita snapshots com campos ausentes, tipos incorretos ou estados de movimento ainda não suportados; o núcleo também descarta sequências repetidas/antigas, rejeita valores numéricos fora dos limites e expira um participante após 5 segundos sem atualização.
-- O ator auxiliar usa o snapshot remoto para posicionar e suavizar o avatar. A pose esquelética recebida é aplicada diretamente, sem avançar uma animação local por cima dela; dados de equipamento e grupo de modelo também são aplicados. Em uma diferença de posição grande, ele reposiciona diretamente para evitar perseguir um estado antigo.
+- O ator auxiliar usa o snapshot remoto para posicionar e suavizar o avatar com amortecimento exponencial baseado no tempo decorrido, evitando que a resposta varie com a taxa de quadros. A pose esquelética recebida é aplicada diretamente, sem avançar uma animação local por cima dela; dados de equipamento e grupo de modelo também são aplicados. Em uma diferença de posição grande ou após uma pausa longa, ele reposiciona diretamente para evitar perseguir um estado antigo.
 
 ## Limites atuais — não declarar como recursos concluídos
 
