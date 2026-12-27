@@ -16,6 +16,54 @@ float NormalizeAxis(std::int8_t value) {
     return static_cast<float>(value) / 127.0F;
 }
 
+SessionEventArray UpdateLocalSession(LocalSession& session, ControllerPadArray& pads,
+                                     std::uint32_t joinButtonMask) {
+    SessionEventArray events{};
+    const auto currentPlayers = session.GetPlayers();
+
+    for (const LocalPlayerSlot& player : currentPlayers) {
+        if (!player.active) {
+            continue;
+        }
+
+        const std::uint8_t port = player.controllerPort;
+        if (port >= pads.size()) {
+            session.LeavePlayer(player.playerId);
+            continue;
+        }
+
+        if (!pads[port].connected) {
+            events[port] = {SessionEventType::Left, JoinResult::Joined, player.playerId, port};
+            session.LeavePlayer(player.playerId);
+        }
+    }
+
+    if (joinButtonMask == 0U) {
+        return events;
+    }
+
+    for (std::uint8_t port = 0; port < kMaxControllerPorts; ++port) {
+        RawPadState& pad = pads[port];
+        if (!pad.connected || session.FindPlayerForControllerPort(port).has_value() ||
+            (pad.pressedButtons & joinButtonMask) == 0U) {
+            continue;
+        }
+
+        const JoinResult result = session.JoinControllerPort(port);
+        if (result == JoinResult::Joined) {
+            const auto playerId = session.FindPlayerForControllerPort(port);
+            if (playerId.has_value()) {
+                events[port] = {SessionEventType::Joined, result, *playerId, port};
+            }
+            pad.pressedButtons &= ~joinButtonMask;
+        } else {
+            events[port] = {SessionEventType::JoinRejected, result, 0, port};
+        }
+    }
+
+    return events;
+}
+
 PlayerInputArray ReadPlayerInputs(const LocalSession& session, const ControllerPadArray& pads,
                                   const PlayerInputSettings& settings) {
     PlayerInputArray result{};
