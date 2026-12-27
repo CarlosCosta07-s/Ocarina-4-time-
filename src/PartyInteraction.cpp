@@ -23,7 +23,9 @@ float DistanceSquaredXZ(const Vec3& a, const Vec3& b) {
 
 bool TryGrab(std::vector<PlayerState>& players, std::uint8_t carrierId, std::uint8_t targetId,
              const InteractionRules& rules) {
-    if (carrierId == targetId || rules.grabRange < 0.0F) {
+    if (carrierId == targetId || !std::isfinite(rules.grabRange) ||
+        !std::isfinite(rules.grabVerticalRange) || rules.grabRange < 0.0F ||
+        rules.grabVerticalRange < 0.0F) {
         return false;
     }
 
@@ -35,7 +37,11 @@ bool TryGrab(std::vector<PlayerState>& players, std::uint8_t carrierId, std::uin
         return false;
     }
 
-    if (DistanceSquaredXZ(carrier->position, target->position) > rules.grabRange * rules.grabRange) {
+    const float horizontalDistanceSquared = DistanceSquaredXZ(carrier->position, target->position);
+    const float verticalDistance = std::fabs(target->position.y - carrier->position.y);
+    if (!std::isfinite(horizontalDistanceSquared) || !std::isfinite(verticalDistance) ||
+        horizontalDistanceSquared > rules.grabRange * rules.grabRange ||
+        verticalDistance > rules.grabVerticalRange) {
         return false;
     }
 
@@ -72,6 +78,12 @@ bool TossCarried(std::vector<PlayerState>& players, std::uint8_t carrierId,
         dirZ = 1.0F;
     }
 
+    if (!std::isfinite(rules.tossSpeed) || !std::isfinite(rules.tossLift) ||
+        rules.tossSpeed < 0.0F || rules.tossLift < 0.0F) {
+        carrier->carrying = target->id;
+        return false;
+    }
+
     target->carriedBy.reset();
     target->motion = PlayerMotion::Airborne;
     target->velocity = {dirX * rules.tossSpeed, rules.tossLift, dirZ * rules.tossSpeed};
@@ -90,6 +102,7 @@ void SanitizeInteractions(std::vector<PlayerState>& players) {
             player.carriedBy.reset();
             if (player.motion == PlayerMotion::Carried) {
                 player.motion = PlayerMotion::Free;
+                player.velocity = {};
             }
         }
     }
