@@ -37,7 +37,7 @@ Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo
 | Ciclo por frame (entrada → lobby → contexto → câmera) | Implementado e testado no núcleo |
 | Seleção de tela única ou tela dividida via API do runtime | Implementada e testada no núcleo |
 | Câmera compartilhada com enquadramento dinâmico do grupo | Implementada e testada no núcleo |
-| Opções visuais no menu de configurações do jogo | Pendente; as CVars de ativação e modo de tela já existem no bridge |
+| Painel `Network → Ocarina 4 Time` no menu do Shipwright | Implementado: ativação, modo de tela, host/porta, nome, código e estado online; composição real dos viewports ainda pendente |
 | Contextos independentes por jogador | Implementados e testados no núcleo |
 | Simulador de movimento independente por jogador | Implementado e testado como protótipo isolado; não conectado à física do jogo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
@@ -83,7 +83,7 @@ O caminho de integração agora tem um `CMakeLists.txt` próprio. No `CMakeLists
 add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
 ```
 
-Esse subdiretório anexa o núcleo e os adaptadores ao target `soh` sem precisar copiar fontes manualmente. O bridge lê `gEnhancements.Ocarina4TimeEnabled` (padrão `0`, desligado) e `gEnhancements.Ocarina4TimeDisplayMode` (`0` = tela dividida, `1` = tela única). A tela de configurações ainda não foi adicionada; por enquanto, os valores podem ser definidos no arquivo de CVars do Shipwright.
+Esse subdiretório anexa o núcleo, os adaptadores e o painel ao target `soh` sem precisar copiar fontes manualmente. O painel fica em `Network → Ocarina 4 Time` e controla `gEnhancements.Ocarina4TimeEnabled` (padrão `0`), `gEnhancements.Ocarina4TimeDisplayMode` (`0` = tela dividida, `1` = tela única) e as CVars da conexão Anchor. A escolha de layout já está disponível no menu, mas a câmera e os viewports ainda não foram ligados ao renderer.
 
 ## Regras
 
@@ -99,4 +99,4 @@ Esse subdiretório anexa o núcleo e os adaptadores ao target `soh` sem precisar
 - Guia de modding: https://github.com/HarbourMasters/Shipwright/blob/develop/docs/MODDING.md
 - Guia de build: https://github.com/HarbourMasters/Shipwright/blob/develop/docs/BUILDING.md
 
-- O painel `Network → Ocarina 4 Time` configura a sessão local/online e exibe o estado da ligação com Anchor.
+
