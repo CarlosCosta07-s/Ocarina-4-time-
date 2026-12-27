@@ -9,8 +9,31 @@
 
 namespace party {
 
-// One online installation currently owns one player seat. A later transport
-// adapter can extend this to multiple local seats without changing snapshots.
+constexpr std::size_t kRemoteSkeletonLimbCount = 24U;
+
+struct ShortVec3 {
+    std::int16_t x = 0;
+    std::int16_t y = 0;
+    std::int16_t z = 0;
+};
+
+struct RemotePlayerVisualState {
+    std::uint8_t linkAge = 1U;
+    std::array<ShortVec3, kRemoteSkeletonLimbCount> jointTable{};
+    ShortVec3 previousTranslation{};
+    ShortVec3 upperLimbRotation{};
+    std::uint8_t movementFlags = 0U;
+    std::uint8_t currentBoots = 0U;
+    std::uint8_t currentShield = 0U;
+    std::uint8_t currentTunic = 0U;
+    std::uint8_t buttonItem0 = 0U;
+    std::int8_t itemAction = -1;
+    std::int8_t heldItemAction = -1;
+    std::uint8_t modelGroup = 0U;
+    std::int16_t unknown862 = 0;
+    float unknown85C = 0.0F;
+};
+
 struct OnlinePlayerSnapshot {
     std::uint32_t peerId = 0;
     std::uint8_t playerId = 0;
@@ -19,11 +42,14 @@ struct OnlinePlayerSnapshot {
     std::int16_t roomId = -1;
     std::uint32_t entranceIndex = 0;
     PlayerState player{};
+    RemotePlayerVisualState visual{};
+    bool hasVisualState = false;
 };
 
 struct RemotePlayer {
     bool active = false;
     bool hasSnapshot = false;
+    bool hasVisualState = false;
     std::uint32_t peerId = 0;
     std::uint32_t lastSequence = 0;
     std::uint64_t lastReceiveTimeMs = 0;
@@ -31,6 +57,7 @@ struct RemotePlayer {
     std::int16_t roomId = -1;
     std::uint32_t entranceIndex = 0;
     PlayerState player{};
+    RemotePlayerVisualState visual{};
 };
 
 enum class OnlineSessionResult : std::uint8_t {
