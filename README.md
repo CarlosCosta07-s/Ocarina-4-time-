@@ -44,7 +44,7 @@ Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
 | Customização visual inicial | Seletor independente de túnica (equipada, Kokiri, Goron ou Zora); alteração limitada ao ciclo de renderização |
-| Explorador de modelos 3D | Varredura manual dos recursos `objects/*`, identificação de recursos SOH Skeleton, membros, display lists e tipos rígidos/LOD/skinned; não substitui malhas nem calcula bounds automaticamente |
+| Explorador de modelos 3D | Varredura manual de `objects/*`, identificação de esqueletos, membros e recursos DisplayList estáticos; os recursos ainda não são classificados como corpo/objeto/efeito e não substituem malhas |
 | Núcleo de montagem modular | Estrutura de catálogo, 18 slots, fragmentos por membro, compatibilidade de idade e cálculo de encaixe automático por limites rotacionados e âncoras de origem/destino implementados e cobertos por teste; conexão ao renderer e sincronização online das peças ainda pendentes |
 | Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas e aprovadas na CI do núcleo, incluindo carregar/arremessar o Link |
 | Seleção de alvo e saneamento de vínculos | Implementados no núcleo; testes adicionados |
