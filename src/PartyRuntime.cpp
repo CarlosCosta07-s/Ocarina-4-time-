@@ -209,6 +209,14 @@ const PlayerContextRegistry& PartyRuntime::GetContexts() const {
     return mContexts;
 }
 
+OnlineSession& PartyRuntime::GetOnlineSession() {
+    return mOnlineSession;
+}
+
+const OnlineSession& PartyRuntime::GetOnlineSession() const {
+    return mOnlineSession;
+}
+
 void PartyRuntime::SetDisplayMode(DisplayMode mode) {
     if (mDisplayMode == mode) {
         return;
@@ -235,6 +243,7 @@ CameraPose PartyRuntime::GetSharedCameraPose() const {
 void PartyRuntime::Reset() {
     mInputAdapter.Reset();
     mSession.Reset();
+    mOnlineSession.Reset();
     mContexts.Reset();
     mSharedCamera = {};
     mSharedCameraDistance = kSharedCameraBaseDistance;
