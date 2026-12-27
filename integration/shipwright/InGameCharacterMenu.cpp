@@ -77,13 +77,18 @@ void UpdateInGameCharacterMenu(PlayState* play) {
         return;
     }
 
+    if (sMenuOpen && play->pauseCtx.pageIndex == PAUSE_QUEST) {
+        sMenuOpen = false;
+        return;
+    }
+
     const std::uint16_t pressed = play->state.input[0].press.button;
-    if ((pressed & BTN_CDOWN) != 0U) {
+    if ((pressed & BTN_CDOWN) != 0U && play->pauseCtx.pageIndex != PAUSE_QUEST) {
         sMenuOpen = !sMenuOpen;
         return;
     }
 
-    if (!sMenuOpen || play->pauseCtx.pageIndex == PAUSE_QUEST) {
+    if (!sMenuOpen) {
         return;
     }
 
