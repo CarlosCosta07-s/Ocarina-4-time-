@@ -96,8 +96,8 @@ int main() {
     first.sequence = 6U;
     assert(session.ApplyRemoteSnapshot(first, 2200U) == OnlineSessionResult::Success);
 
-    assert(session.ExpireRemotePlayers(6199U) == 0U);
-    assert(session.ExpireRemotePlayers(6200U) == (1U << 1U));
+    assert(session.ExpireRemotePlayers(7199U) == 0U);
+    assert(session.ExpireRemotePlayers(7200U) == (1U << 1U));
     assert(session.GetRemotePlayer(1U) == nullptr);
     assert(session.GetParticipantCount() == 2U);
 
