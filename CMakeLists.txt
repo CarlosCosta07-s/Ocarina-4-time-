@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(ocarina_4_time_core VERSION 0.2.0 LANGUAGES CXX)
+project(ocarina_4_time_core VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -10,19 +10,34 @@ add_library(ocarina_4_time_core
     src/PartyInteraction.cpp
     src/LocalSession.cpp
     src/CameraRig.cpp
+    src/InputBridge.cpp
 )
 target_include_directories(ocarina_4_time_core PUBLIC include)
 
 if(MSVC)
-    target_compile_options(ocarina_4_time_core PRIVATE /W4 /permissive-)
+    target_compile_options(ocarina_4_time_core PRIVATE /W4 /WX /permissive-)
 else()
-    target_compile_options(ocarina_4_time_core PRIVATE -Wall -Wextra -Wpedantic)
+    target_compile_options(ocarina_4_time_core PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
 option(PARTY_BUILD_TESTS "Build standalone core tests" ON)
 if(PARTY_BUILD_TESTS)
     enable_testing()
+
     add_executable(party_core_tests tests/party_core_tests.cpp)
     target_link_libraries(party_core_tests PRIVATE ocarina_4_time_core)
+
+    add_executable(input_bridge_tests tests/input_bridge_tests.cpp)
+    target_link_libraries(input_bridge_tests PRIVATE ocarina_4_time_core)
+
+    if(MSVC)
+        target_compile_options(party_core_tests PRIVATE /W4 /WX /permissive-)
+        target_compile_options(input_bridge_tests PRIVATE /W4 /WX /permissive-)
+    else()
+        target_compile_options(party_core_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        target_compile_options(input_bridge_tests PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    endif()
+
     add_test(NAME party_core_tests COMMAND party_core_tests)
+    add_test(NAME input_bridge_tests COMMAND input_bridge_tests)
 endif()
