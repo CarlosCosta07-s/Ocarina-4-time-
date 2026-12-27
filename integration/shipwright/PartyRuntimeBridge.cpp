@@ -582,6 +582,22 @@ void RegisterPartyRuntimeBridge() {
     RegisterHooks();
 }
 
+bool IsOnlineConnected() {
+    return sOnlineRelay.IsConnected();
+}
+
+bool IsOnlineReady() {
+    return sOnlineRelay.IsReady();
+}
+
+bool IsOnlineCapacityRejected() {
+    return sOnlineCapacityRejected;
+}
+
+std::uint32_t GetOnlinePeerId() {
+    return sOnlineRelay.GetLocalPeerId();
+}
+
 } // namespace Ocarina4Time
 
 static RegisterShipInitFunc sPartyRuntimeBridgeInit(
