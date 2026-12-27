@@ -163,6 +163,44 @@ int main() {
     assert(std::fabs(passenger->player.velocity.z - 420.0F) < 0.0001F);
     assert(std::fabs(passenger->player.velocity.y - 720.0F) < 0.0001F);
 
+    // A secondary player can also carry and toss the original Link.
+    runtime.Reset();
+    deck.connectedPorts = 0x03U;
+    deck.pads[0].button = 0U;
+    deck.pads[1].button = 0x1000U;
+    const PartyFrameResult linkPassengerJoin = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(linkPassengerJoin.activePlayers == 2U);
+    PlayerContext* linkContext = runtime.GetContexts().Get(0U);
+    PlayerContext* secondaryCarrier = runtime.GetContexts().Get(1U);
+    assert(linkContext != nullptr && secondaryCarrier != nullptr);
+    linkContext->player.position = {24.0F, 0.0F, 0.0F};
+    secondaryCarrier->player.position = {0.0F, 0.0F, 0.0F};
+    secondaryCarrier->player.facingX = 1.0F;
+    secondaryCarrier->player.facingZ = 0.0F;
+    deck.pads[1].button = 0x1020U;
+    const PartyFrameResult linkGrabbed = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(linkGrabbed.playerInputs[1].grabPressed);
+    linkContext = runtime.GetContexts().Get(0U);
+    secondaryCarrier = runtime.GetContexts().Get(1U);
+    assert(linkContext != nullptr && secondaryCarrier != nullptr);
+    assert(secondaryCarrier->player.carrying == 0U);
+    assert(linkContext->player.motion == PlayerMotion::Carried);
+    assert(linkContext->player.carriedBy == 1U);
+    assert(std::fabs(linkContext->player.position.y - 40.0F) < 0.0001F);
+    assert(linkContext->player.position.x > 20.0F);
+
+    deck.pads[1].button = 0x1010U;
+    const PartyFrameResult linkTossed = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(linkTossed.playerInputs[1].tossPressed);
+    linkContext = runtime.GetContexts().Get(0U);
+    secondaryCarrier = runtime.GetContexts().Get(1U);
+    assert(linkContext != nullptr && secondaryCarrier != nullptr);
+    assert(!secondaryCarrier->player.carrying.has_value());
+    assert(linkContext->player.motion == PlayerMotion::Airborne);
+    assert(!linkContext->player.carriedBy.has_value());
+    assert(std::fabs(linkContext->player.velocity.x - 420.0F) < 0.0001F);
+    assert(std::fabs(linkContext->player.velocity.y - 720.0F) < 0.0001F);
+
     // The runtime chooses the nearest eligible secondary player.
     runtime.Reset();
     deck.connectedPorts = 0x07U;
