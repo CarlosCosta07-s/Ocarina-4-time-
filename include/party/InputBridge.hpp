@@ -95,9 +95,6 @@ class PadInputSampler {
     std::array<std::uint32_t, kMaxControllerPorts> mPreviousButtons{};
 };
 
-struct PlayerInputSettings;
-using PlayerInputArray = std::array<PlayerFrameInput, kMaxLocalPlayers>;
-
 float NormalizeAxis(std::int8_t value);
 PlayerInputArray ReadPlayerInputs(const LocalSession& session, const ControllerPadArray& pads,
                                   const PlayerInputSettings& settings = {});
