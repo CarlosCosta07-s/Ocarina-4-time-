@@ -86,6 +86,7 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
     static bool hasDraft = false;
     static party::CharacterPartDefinition draft{};
     static party::CharacterAppearance previewAppearance{};
+    static int previewAgeIndex = -1;
     static char displayName[64] = "Custom part";
     static std::array<float, 3> targetMinimum{};
     static std::array<float, 3> targetMaximum{};
@@ -124,6 +125,16 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
     ImGui::Combo("Supported Link age##O4TPartAge", &ageMaskIndex, kAgeMasks, 3);
     const party::CharacterAge applyAge =
         gSaveContext.linkAge == LINK_AGE_ADULT ? party::CharacterAge::Adult : party::CharacterAge::Child;
+    const int currentAgeIndex = applyAge == party::CharacterAge::Adult ? 1 : 0;
+    if (previewAgeIndex != currentAgeIndex) {
+        previewAppearance = {};
+        party::CharacterAppearance savedAppearance{};
+        party::CharacterAge savedAge = applyAge;
+        if (GetPlayerCharacterAppearance(0U, savedAppearance, savedAge) && savedAge == applyAge) {
+            previewAppearance = savedAppearance;
+        }
+        previewAgeIndex = currentAgeIndex;
+    }
     ImGui::Text("The part will be applied to current Link age: %s",
                 applyAge == party::CharacterAge::Adult ? "Adult" : "Child");
 

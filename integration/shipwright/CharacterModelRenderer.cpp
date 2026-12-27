@@ -192,29 +192,47 @@ bool LoadCharacterModelCustomizationsFromDisk() {
         return false;
     }
 
-    std::error_code error;
-    if (!std::filesystem::exists(path, error) || error) {
-        return false;
-    }
-    const std::uintmax_t fileSize = std::filesystem::file_size(path, error);
-    if (error || fileSize == 0U ||
-        fileSize > party::kMaximumCharacterCustomizationFileBytes) {
-        return false;
-    }
+    const auto readSave = [](const std::filesystem::path& candidatePath,
+                             std::string& serialized) {
+        std::error_code error;
+        const std::uintmax_t fileSize = std::filesystem::file_size(candidatePath, error);
+        if (error || fileSize == 0U ||
+            fileSize > party::kMaximumCharacterCustomizationFileBytes) {
+            return false;
+        }
 
-    std::ifstream file(path, std::ios::binary);
-    if (!file) {
-        return false;
+        std::ifstream file(candidatePath, std::ios::binary);
+        if (!file) {
+            return false;
+        }
+        std::string candidate(static_cast<std::size_t>(fileSize), '\0');
+        file.read(candidate.data(), static_cast<std::streamsize>(candidate.size()));
+        if (!file) {
+            return false;
+        }
+        serialized = std::move(candidate);
+        return true;
+    };
+
+    std::string serialized;
+    bool readSuccessfully = readSave(path, serialized);
+    if (!readSuccessfully) {
+        std::filesystem::path backupPath = path;
+        backupPath += ".bak";
+        readSuccessfully = readSave(backupPath, serialized);
     }
-    std::string serialized(static_cast<std::size_t>(fileSize), '\0');
-    file.read(serialized.data(), static_cast<std::streamsize>(serialized.size()));
-    if (!file) {
+    if (!readSuccessfully) {
         return false;
     }
 
     party::CharacterCustomizationSaveData saveData{};
     if (!party::DeserializeCharacterCustomizationSaveData(serialized, saveData)) {
-        return false;
+        std::filesystem::path backupPath = path;
+        backupPath += ".bak";
+        if (!readSave(backupPath, serialized) ||
+            !party::DeserializeCharacterCustomizationSaveData(serialized, saveData)) {
+            return false;
+        }
     }
 
     party::CharacterPartCatalog loadedCatalog;
@@ -318,6 +336,18 @@ bool SetPlayerCharacterAppearance(std::uint8_t playerSlot,
     sAges[playerSlot] = age;
     sAssemblies[playerSlot] = std::move(candidate);
     sAppearanceValid[playerSlot] = true;
+    return true;
+}
+
+bool GetPlayerCharacterAppearance(std::uint8_t playerSlot,
+                                  party::CharacterAppearance& appearance,
+                                  party::CharacterAge& age) {
+    if (playerSlot >= kPlayerAppearanceSlots || !sAppearanceValid[playerSlot]) {
+        return false;
+    }
+
+    appearance = sAppearances[playerSlot];
+    age = sAges[playerSlot];
     return true;
 }
 
