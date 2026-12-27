@@ -160,8 +160,8 @@ int main() {
     assert(!carrier->player.carrying.has_value());
     assert(passenger->player.motion == PlayerMotion::Airborne);
     assert(!passenger->player.carriedBy.has_value());
-    assert(std::fabs(passenger->player.velocity.z - 300.0F) < 0.0001F);
-    assert(std::fabs(passenger->player.velocity.y - 240.0F) < 0.0001F);
+    assert(std::fabs(passenger->player.velocity.z - 360.0F) < 0.0001F);
+    assert(std::fabs(passenger->player.velocity.y - 420.0F) < 0.0001F);
 
     return 0;
 }
