@@ -332,6 +332,10 @@ void UpdateOnlineRelay() {
             // and uses targetClientId routing. Keep this packet type so O4T peers
             // can exchange the protocol-versioned fields without a custom handler.
             const std::uint32_t peerId = packet.value("clientId", 0U);
+            const std::uint32_t targetPeerId = packet.value("targetClientId", 0U);
+            if (targetPeerId != sOnlineRelay.GetLocalPeerId() || peerId == 0U) {
+                continue;
+            }
             std::uint8_t playerId = 0xFFU;
             for (std::uint8_t i = 1U; i < party::kMaxLocalPlayers; ++i) {
                 if (sRemotePeerIds[i] == peerId && peerId != 0U) {
@@ -608,6 +612,11 @@ bool IsOnlineCapacityRejected() {
 
 std::uint32_t GetOnlinePeerId() {
     return sOnlineRelay.GetLocalPeerId();
+}
+
+std::uint8_t GetOnlineParticipantCount() {
+    const party::OnlineSession& online = sPartyRuntime.GetOnlineSession();
+    return online.IsInRoom() ? online.GetParticipantCount() : 0U;
 }
 
 } // namespace Ocarina4Time
