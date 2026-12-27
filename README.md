@@ -43,7 +43,7 @@ Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo
 | Simulador de movimento independente por jogador | Implementado e testado como protótipo isolado; não conectado à física do jogo |
 | Vínculo e separação de tokens de ator | Implementados e testados |
 | Proprietário de ações globais | Implementado e testado no núcleo |
-| Menu de aparência na pausa | Primeiro painel in-game com seleção de jogador e túnica; hooks ajustados para desenhar após a pausa nativa, mas ainda precisa de compilação integrada e validação visual no Shipwright |
+| Menu de aparência na pausa | Primeiro painel in-game com seleção de jogador e túnica; depende do patch dedicado `OnPauseMenuDraw` e ainda precisa de compilação integrada e validação visual no Shipwright |
 | Inspeção técnica de modelos 3D | Scanner manual de `objects/*` e `alt/objects/*`, oculto por padrão atrás de `gEnhancements.Ocarina4TimeDeveloperTools`; não classifica automaticamente peças de corpo |
 | Núcleo de montagem modular | Estrutura de catálogo, 18 slots, fragmentos por membro, compatibilidade de idade e cálculo de encaixe automático por limites rotacionados e âncoras de origem/destino implementados e cobertos por teste; conexão ao renderer e sincronização online das peças ainda pendentes |
 | Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas e aprovadas na CI do núcleo, incluindo carregar/arremessar o Link |
@@ -87,7 +87,7 @@ O caminho de integração agora tem um `CMakeLists.txt` próprio. No `CMakeLists
 add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
 ```
 
-Esse subdiretório anexa o núcleo, os adaptadores e o painel ao target `soh` sem precisar copiar fontes manualmente. O painel `Network → Ocarina 4 Time` controla runtime, modo de tela e conexão Anchor. A aparência é editada dentro do jogo: abra a pausa e pressione `L`; o direcional para cima/baixo escolhe o jogador e esquerda/direita altera a túnica. O override é aplicado no ciclo `OnPlayDrawBegin`/`OnPlayDrawEnd` e restaurado após o desenho. A primeira versão do painel ainda precisa de build integrado e validação visual, enquanto a personalização dos 18 slots ainda não está ligada ao renderer.
+Antes de compilar a integração, aplique `integration/shipwright/patches/shipwright-pause-menu-draw-hook.patch` a um fork Shipwright para registrar o desenho após a pausa nativa. Depois esse subdiretório anexa o núcleo, os adaptadores e o painel ao target `soh` sem precisar copiar fontes manualmente. O painel `Network → Ocarina 4 Time` controla runtime, modo de tela e conexão Anchor. A aparência é editada dentro do jogo: abra a pausa e pressione `L`; o direcional para cima/baixo escolhe o jogador e esquerda/direita altera a túnica. O override é aplicado no ciclo `OnPlayDrawBegin`/`OnPlayDrawEnd` e restaurado após o desenho. A primeira versão do painel ainda precisa de build integrado e validação visual, enquanto a personalização dos 18 slots ainda não está ligada ao renderer.
 
 ## Regras
 
