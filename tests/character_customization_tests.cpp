@@ -62,6 +62,7 @@ int main() {
                      (10.0F - 4.0F * (44.0F / 60.0F))) < 0.0001F);
     assert(std::fabs(assembly.meshes[0].fit.rotationRadians.y) < 0.0001F);
 
+    CharacterFitTransform fit{};
     CharacterPartMeshFragment rotatedFragment = MakeHeadPart().meshes[0];
     rotatedFragment.rotationOffsetRadians.y = 1.57079632679F;
     assert(ComputeCharacterFitTransform(rotatedFragment, fit));
@@ -85,7 +86,6 @@ int main() {
     invalidBounds.sourceBounds.maximum = {0.0F, 2.0F, 2.0F};
     invalidBounds.targetBounds.minimum = {-1.0F, -1.0F, -1.0F};
     invalidBounds.targetBounds.maximum = {1.0F, 1.0F, 1.0F};
-    CharacterFitTransform fit{};
     assert(!ComputeCharacterFitTransform(invalidBounds, fit));
 
     CharacterPartMeshFragment invalidScale = MakeHeadPart().meshes[0];
