@@ -1,53 +1,53 @@
-# Multiplayer online — núcleo de sessão
+# Multiplayer online
 
-Estado: primeira camada de estado online adicionada ao núcleo. Ela não abre sockets nem torna a sessão jogável sozinha. O transporte Anchor/relay e a criação dos avatares remotos no Shipwright ainda precisam ser conectados.
+Estado: protótipo de transporte e presença online integrado ao núcleo e ao bridge Shipwright. O código usa o cliente de rede TCP do próprio Shipwright (\`Network\`) e o protocolo de salas do Anchor. A integração ainda não foi compilada dentro de um fork completo do Shipwright nem validada entre duas instâncias do jogo.
 
-## Modelo atual
+## Arquitetura
 
-\`party::OnlineSession\` gerencia a identidade de uma sala, o peer local e os assentos remotos. A primeira etapa considera um personagem por conexão de jogo, até quatro participantes no total. O modelo é independente do transporte: um adaptador de rede deverá traduzir as mensagens recebidas em \`RegisterRemotePlayer\`, \`ApplyRemoteSnapshot\`, \`RemoveRemotePlayer\` e \`ExpireRemotePlayers\`.
+- O relay Anchor recebe a conexão, atribui um \`clientId\`, mantém os clientes organizados por sala e encaminha mensagens. Ele não executa Ocarina of Time, não simula física e não mantém o estado autoritativo da campanha.
+- Cada sessão Ocarina 4 Time usa o identificador de sala \`o4t-<código>\`, isolando seus pacotes das salas comuns do Anchor.
+- O host padrão configurado é \`anchor.hm64.org:43383\`; os campos de host e porta são configuráveis. A disponibilidade atual do serviço público precisa ser verificada no teste real.
+- A primeira implementação suporta um Link por instância do jogo e até quatro instâncias/participantes na mesma sala. Ao ativar online, as portas locais 1–3 são reservadas para participantes remotos; multiplayer local misturado com jogadores online ainda não está suportado.
+- O relay pode ser substituído por uma instância Anchor compatível. Não é necessário criar um servidor dedicado para cada partida.
 
-\`\`\`cpp
-party::OnlineSession online;
+## Configuração experimental
 
-online.OpenRoom("ABCD-1234", localPeerId, 0);
-online.RegisterRemotePlayer(1, remotePeerId);
+As CVars registradas pelo bridge são:
 
-party::OnlinePlayerSnapshot snapshot{};
-snapshot.peerId = remotePeerId;
-snapshot.playerId = 1;
-snapshot.sequence = 1;
-snapshot.sceneId = currentScene;
-snapshot.roomId = currentRoom;
-snapshot.entranceIndex = currentEntrance;
-snapshot.player.position = {x, y, z};
-snapshot.player.facingX = facingX;
-snapshot.player.facingZ = facingZ;
+| CVar | Padrão / finalidade |
+|---|---|
+| \`gEnhancements.Ocarina4TimeEnabled\` | \`0\`; ativa o mod local |
+| \`gEnhancements.Ocarina4TimeOnlineEnabled\` | \`0\`; ativa a conexão online |
+| \`gEnhancements.Ocarina4TimeOnlineRoomCode\` | vazio; código compartilhado entre os participantes |
+| \`gEnhancements.Ocarina4TimeOnlineHost\` | \`anchor.hm64.org\` |
+| \`gEnhancements.Ocarina4TimeOnlinePort\` | \`43383\` |
+| \`gEnhancements.Ocarina4TimeOnlinePlayerName\` | \`Player\` |
 
-online.ApplyRemoteSnapshot(snapshot, monotonicTimeMs);
-\`\`\`
+O mod local precisa estar ativado e todos os participantes precisam usar builds compatíveis. A interface de lobby, formulário de código de convite, indicação de conexão e mensagens de erro ainda não foram adicionados ao menu. As CVars servem apenas para desenvolvimento.
 
-## Regras de segurança e consistência
+## Mensagens implementadas
 
-- Códigos de sala aceitam de 4 a 32 caracteres ASCII: letras, números, \`-\` e \`_\`.
-- IDs de peer zero são reservados e rejeitados; IDs de jogador devem estar no intervalo de 0 a 3.
-- O slot local não pode ser registrado novamente como remoto, nem um peer pode ocupar dois slots nesta versão.
-- Cada snapshot é validado antes de atualizar o estado: coordenadas, velocidades e orientação devem ser finitas e limitadas; estados de movimento e vínculos de carregar/arremessar precisam ser coerentes.
-- A sequência é de 32 bits e compara corretamente a volta de \`0xFFFFFFFF\` para \`0\`, desde que a janela de pacotes não alcance metade do espaço de sequência.
-- Snapshots repetidos ou antigos não sobrescrevem estados mais recentes.
-- Participantes sem snapshot novo por 5 segundos são expirados por padrão. O adaptador deve chamar \`ExpireRemotePlayers()\` no thread principal e remover os atores correspondentes.
-- O tempo recebido deve ser monotônico, não o relógio civil do sistema.
+- \`HANDSHAKE\`: entrada no relay Anchor com sala isolada e metadados do cliente.
+- \`ALL_CLIENT_STATE\`: identificação da lista de participantes e atribuição dos slots remotos 1–3.
+- \`O4T_PLAYER_STATE\`: snapshot periódico do Link local para os demais participantes.
+- Cada snapshot inclui sequência, cena, sala, entrada, posição, velocidade e orientação.
+- O bridge publica snapshots a cada dois frames de jogo (aproximadamente 30 Hz em uma execução estável a 60 Hz).
+- O núcleo valida os snapshots, descarta sequências repetidas/antigas, rejeita valores numéricos inválidos e expira um participante após 5 segundos sem atualização.
+- O ator auxiliar usa o snapshot remoto para posicionar e suavizar o avatar. Em uma diferença de posição grande, ele reposiciona diretamente para evitar perseguir um estado antigo.
 
-## Integração com PartyRuntime
+## Limites atuais — não declarar como recursos concluídos
 
-\`PartyRuntime\` é dono da instância \`OnlineSession\`, acessível por \`GetOnlineSession()\`. \`Reset()\` fecha a sala e limpa todos os peers junto com o restante do runtime. O registro de peers e o estado remoto ainda não entram em \`PlayerContextRegistry\`; isso será feito na próxima etapa, junto com o adaptador de transporte, para evitar que os quatro slots locais atuais sejam sobrescritos por dados da rede.
+- O fluxo de conexão, handshake, lista de participantes e envio/recepção de snapshots está codificado, mas ainda precisa de teste ponta a ponta com duas ou mais instâncias Shipwright.
+- O avatar remoto usa animação-base e suavização de posição; ainda não recebe o conjunto completo de animações, itens, equipamentos, mira ou ações contextuais.
+- Agarrar/carregar/arremessar entre jogadores remotos ainda não é sincronizado. O núcleo evita selecionar um jogador remoto como alvo de interação local para não criar estados divergentes.
+- Não há PvP online, combate sincronizado, dano, sincronização de inventário, flags da campanha, diálogos, cutscenes, salvamento ou autoridade de transição de cenas.
+- A aceitação de snapshots atualmente exige que cena e sala coincidam. Transições coordenadas entre áreas ainda não foram implementadas.
+- Reconexão, reconciliação de estado, interpolação temporal com buffer, previsão de movimento e tratamento de latência variável precisam de validação e trabalho adicional.
+- A interface do lobby e os controles de exibição tela única/tela dividida ainda não foram conectados ao renderer. A seleção de tela que existe no núcleo não é evidência de que quatro câmeras sejam apresentadas corretamente no jogo.
+- O código \`integration/shipwright\` continua experimental. É necessário compilar o fork e testar o ciclo de vida dos atores antes de distribuir builds.
 
-## Transporte planejado
+## Validação disponível
 
-O caminho escolhido é abrir uma conexão de relay por sala usando um identificador de sala isolado (\`o4t-<código>\`), reaproveitando o serviço Anchor compatível com Shipwright. O relay deve encaminhar apenas mensagens; a simulação, as colisões e as interações continuam sendo responsabilidade dos clientes. Mensagens de estado devem ser pequenas e frequentes; comandos importantes (entrada, saída, agarrar, carregar e arremessar) devem possuir validação e sequência próprias.
+O teste isolado de \`OnlineSession\` cobre códigos de sala, identidade dos peers, slots, snapshots inválidos, sequência, expiração e remoção. O teste de \`PartyRuntime\` também cobre a mesclagem de um snapshot remoto no contexto do jogador e a reserva das portas locais secundárias.
 
-## Limitações desta etapa
-
-- Ainda não há conexão TCP, descoberta de sala, convite por código ou UI online.
-- O servidor relay não foi conectado e não foi validada compatibilidade de rede ponta a ponta.
-- Os avatares remotos ainda não são criados pelo \`CoopAvatarActor\`.
-- A sincronização de campanha, transições de cena, interações autoritativas e reconexão ainda não estão implementadas.
+Ainda não há um resultado de build do target \`soh\`, nem teste de rede entre dois clientes neste repositório. Esses dois critérios são obrigatórios antes de anunciar o multiplayer online como funcional.
