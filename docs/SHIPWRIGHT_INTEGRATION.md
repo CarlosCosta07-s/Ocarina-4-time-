@@ -7,11 +7,11 @@
 
 ## Menu de aparência dentro do jogo
 
-`InGameCharacterMenu.cpp` conecta a entrada ao evento `OnKaleidoscopeUpdate` da tela de pausa e desenha o painel pelo ciclo de desenho do jogo. Com a tela de pausa totalmente aberta, pressione **L** para abrir ou fechar o painel. Use **C-baixo** para percorrer os quatro espaços de jogador e **C-esquerda/C-direita** para alternar entre túnica equipada, Kokiri, Goron e Zora. Esses botões evitam competir com o direcional usado pela navegação nativa das páginas.
+`InGameCharacterMenu.cpp` conecta a entrada ao evento `OnKaleidoscopeUpdate` da tela de pausa e desenha o painel pelo evento dedicado `OnPauseMenuDraw`. Com a tela de pausa totalmente aberta, pressione **C-baixo** para abrir ou fechar o painel. Use **C-cima** para percorrer os quatro espaços de jogador e **C-esquerda/C-direita** para alternar entre túnica equipada, Kokiri, Goron e Zora. Na página de itens de missão (`PAUSE_QUEST`), os botões C-cima/esquerda/direita ficam reservados aos controles dessa tela e a edição da túnica é temporariamente bloqueada; mude para outra página da pausa para editar.
 
-O texto usa `GfxPrint`, a fonte gráfica nativa do jogo, com tons dourados, creme e verde. O painel grava as escolhas nas CVars `Ocarina4TimePlayer1Tunic` até `Ocarina4TimePlayer4Tunic`; a primeira alteração ativa `Ocarina4TimeCustomizationEnabled`. O valor `-1` preserva a túnica equipada. A aplicação continua limitada ao ciclo de desenho: `OnPlayDrawBegin` aplica o override visual e `OnPlayDrawEnd` restaura `Player::currentTunic`, sem mudar equipamento salvo, inventário ou proteção.
+O texto usa `GfxPrint`, a fonte gráfica nativa do jogo, com tons dourados, creme e verde. A lista de comandos é acrescentada à lista `POLY_OPA` após `KaleidoScopeCall_Draw`, com `Graph_GfxPlusOne` e `Graph_BranchDlist`, preservando a lista de desenho original. O painel grava as escolhas nas CVars `Ocarina4TimePlayer1Tunic` até `Ocarina4TimePlayer4Tunic`; a primeira alteração ativa `Ocarina4TimeCustomizationEnabled`. O valor `-1` preserva a túnica equipada. A aplicação continua limitada ao ciclo de desenho: `OnPlayDrawBegin` aplica o override visual e `OnPlayDrawEnd` restaura `Player::currentTunic`, sem mudar equipamento salvo, inventário ou proteção.
 
-**Estado real:** o primeiro painel de aparência está implementado no código de integração, mas ainda não foi compilado contra um fork completo do Shipwright nem validado visualmente dentro do jogo. A navegação e os textos também precisam de ajuste com captura real da tela de pausa. Nesta etapa, o painel altera somente a túnica; ele ainda não oferece seleção de cabeça, cabelo, torso, braços, pernas, acessórios ou pré-visualização das peças 3D modulares.
+**Estado real:** o primeiro painel de aparência está implementado no código de integração, mas depende do patch `integration/shipwright/patches/shipwright-pause-menu-draw-hook.patch` no fork Shipwright. Ainda não foi compilado contra um fork completo nem validado visualmente dentro do jogo. A navegação e os textos também precisam de ajuste com captura real da tela de pausa. Nesta etapa, o painel altera somente a túnica; ele ainda não oferece seleção de cabeça, cabelo, torso, braços, pernas, acessórios ou pré-visualização das peças 3D modulares.
 
 ## Montagem modular de personagem
 
@@ -23,7 +23,7 @@ Cada fragmento registra o caminho do esqueleto de origem, o índice do membro de
 
 ## Inspeção técnica de recursos 3D
 
-O scanner de `CharacterAssetScanner.cpp` permanece como ferramenta de desenvolvimento, não como parte da interface comum do jogador. Ele só aparece no painel de configurações quando `gEnhancements.Ocarina4TimeDeveloperTools=1`; por padrão, fica oculto. A varredura continua manual para não causar uma pausa inesperada na inicialização. A varredura é manual para não causar uma pausa inesperada na inicialização. O scanner enumera `objects/*` e `alt/objects/*` através de `ResourceMgr_ListFiles`, filtra os caminhos que seguem a convenção `g<Name>Skel` e confirma o tipo de recurso `SOH_Skeleton` antes de abrir os membros. Também registra recursos `Fast::ResourceType::DisplayList` cujos nomes terminam em `DL` ou `DList`, incluindo a pasta de objeto, número de comandos e marcação de asset customizado. A varredura cruza os caminhos encontrados nos membros dos esqueletos e marca quais display lists já pertencem a um rig, deixando os recursos não referenciados como candidatos avulsos para inspeção. As variantes originais e `alt/` são mantidas como caminhos distintos.
+O scanner de `CharacterAssetScanner.cpp` permanece como ferramenta de desenvolvimento, não como parte da interface comum do jogador. Ele só aparece no painel de configurações quando `gEnhancements.Ocarina4TimeDeveloperTools=1`; por padrão, fica oculto. A varredura continua manual para não causar uma pausa inesperada na inicialização. O scanner enumera `objects/*` e `alt/objects/*` através de `ResourceMgr_ListFiles`, filtra os caminhos que seguem a convenção `g<Name>Skel` e confirma o tipo de recurso `SOH_Skeleton` antes de abrir os membros. Também registra recursos `Fast::ResourceType::DisplayList` cujos nomes terminam em `DL` ou `DList`, incluindo a pasta de objeto, número de comandos e marcação de asset customizado. A varredura cruza os caminhos encontrados nos membros dos esqueletos e marca quais display lists já pertencem a um rig, deixando os recursos não referenciados como candidatos avulsos para inspeção. As variantes originais e `alt/` são mantidas como caminhos distintos.
 
 Para cada esqueleto aceito, o resultado registra caminho do recurso, tipo de rig (Normal/Flex/Curve), número de membros, e para cada membro o índice usado pelos callbacks de desenho (base zero + 1), tipo (Standard/LOD/Skin/Curve), posição de articulação e caminhos das display lists principal/secundária. Só membros Standard e LOD com display list são oferecidos como doadores rígidos imediatos. Membros Curve e Skinned são listados como geometria especial porque exigem processamento de hierarquia/deformação por vértices.
 
@@ -44,7 +44,15 @@ O ator auxiliar reaproveita o inicializador de modelo do Shipwright (`play->play
 
 ## Incluir no fork Shipwright
 
-No `CMakeLists.txt` raiz do Shipwright, acrescente o subdiretório do repositório Ocarina 4 Time imediatamente depois de `add_subdirectory(soh)`:
+Antes de configurar o CMake, aplique o patch que acrescenta o evento `OnPauseMenuDraw` ao GameInteractor e o dispara logo depois de `KaleidoScopeCall_Draw`. Execute a partir da raiz do Shipwright:
+
+```bash
+git apply /caminho/para/Ocarina-4-time/integration/shipwright/patches/shipwright-pause-menu-draw-hook.patch
+```
+
+Esse patch é necessário porque o evento existente `OnInterfaceUpdate` é de atualização, enquanto `OnPlayDrawEnd` acontece antes da composição da pausa. O evento novo fornece o ponto correto para desenhar sobre a interface nativa.
+
+Depois, no `CMakeLists.txt` raiz do Shipwright, acrescente o subdiretório do repositório Ocarina 4 Time imediatamente depois de `add_subdirectory(soh)`:
 
 ```cmake
 add_subdirectory(path/to/Ocarina-4-time/integration/shipwright)
@@ -56,7 +64,7 @@ A configuração CMake desse manifesto foi verificada em um projeto de teste com
 
 ## Ativação em runtime
 
-O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInteractor::OnGameFrameUpdate`, `OnPlayerUpdate`, `OnKaleidoscopeUpdate`, `OnInterfaceUpdate`, `OnPlayDrawBegin`, `OnPlayDrawEnd` e `OnPlayDestroy`. O menu de aparência recebe entrada durante a atualização da pausa e é desenhado em `OnInterfaceUpdate`, chamado por `Interface_Draw` depois de `KaleidoScopeCall_Draw`; o painel usa `Graph_GfxPlusOne`, `GfxPrint` e `Graph_BranchDlist` para acrescentar a lista de desenho sem substituir a lista original. A varredura de modelos só aparece quando a CVar de ferramentas de desenvolvedor está ativada. O painel `Network → Ocarina 4 Time` controla as opções abaixo:
+O bridge é registrado com `RegisterShipInitFunc` e executa pelos hooks `GameInteractor::OnGameFrameUpdate`, `OnPlayerUpdate`, `OnKaleidoscopeUpdate`, `OnPauseMenuDraw`, `OnPlayDrawBegin`, `OnPlayDrawEnd` e `OnPlayDestroy`. O menu recebe entrada durante a atualização da pausa. O evento `OnPauseMenuDraw` é executado por uma pequena alteração no `Play_DrawOverlayElements`, imediatamente após `KaleidoScopeCall_Draw`; o painel usa `Graph_GfxPlusOne`, `GfxPrint` e `Graph_BranchDlist` para acrescentar a lista de desenho sem substituir a lista original. A varredura de modelos só aparece quando a CVar de ferramentas de desenvolvedor está ativada. O painel `Network → Ocarina 4 Time` controla as opções abaixo:
 
 - `gEnhancements.Ocarina4TimeEnabled`: padrão `0` (desligado).
 - `gEnhancements.Ocarina4TimeDisplayMode`: `0` para tela dividida e `1` para tela única.
