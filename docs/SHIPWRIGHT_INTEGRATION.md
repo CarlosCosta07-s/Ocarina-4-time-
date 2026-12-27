@@ -64,3 +64,14 @@ Não declarar multiplayer funcional até existir build integrada, atores jogáve
 ## Testes manuais futuros
 
 Validar floresta, interiores, cavernas, escadas, água, Epona, mira, itens, menus, diálogos, cutscenes, transições, morte/reset, troca de idade e save/load. Repetir em 1, 2, 3 e 4 jogadores e garantir que desligar o mod restaure o single-player.
+
+
+## Atualização da investigação do ator cooperativo
+
+O upstream foi verificado com mais detalhe. O caminho recomendado para o primeiro avatar local é um tipo de ator dinâmico registrado por ActorDBInit, usando ID próprio, categoria ACTORCAT_NPC, sizeof(Player) como armazenamento do modelo e callbacks independentes. A API ActorDB::Instance->AddEntry() + Actor_Spawn() já é usada pelo IvanCoop.cpp para registrar e criar um ator customizado.
+
+Para o desenho, soh/soh/Network/Anchor/DummyPlayer.cpp comprova que o Shipwright consegue inicializar o esqueleto de um ator com armazenamento Player e reutilizar Player_Draw. Isso ainda não oferece gameplay: DummyPlayer recebe estado da rede e não executa uma rotina local de jogador. A estratégia detalhada e os limites de escopo estão em docs/COOP_AVATAR_ACTOR.md.
+
+A regra de segurança da integração fica explícita: o ator cooperativo adicional não deve pertencer a ACTORCAT_PLAYER e não deve executar PlayerCall_Update/Player_Update. GET_PLAYER(play) continua apontando para o Link principal. O primeiro marco será locomoção com colisão de cenário, sem inventário, itens ou ações globais.
+
+Este avanço é uma confirmação de arquitetura e documentação. Nenhum ator novo foi adicionado ao executável Shipwright, e o fork completo ainda não foi compilado.

@@ -33,3 +33,14 @@ O subsistema soh/soh/Network/Anchor/ cria atores DummyPlayer para representar pa
 - Player actor: https://github.com/HarbourMasters/Shipwright/blob/develop/soh/src/overlays/actors/ovl_player_actor/z_player.c
 - GET_PLAYER: https://github.com/HarbourMasters/Shipwright/blob/develop/soh/include/macros.h
 - Anchor DummyPlayer: https://github.com/HarbourMasters/Shipwright/blob/develop/soh/soh/Network/Anchor/DummyPlayer.cpp
+
+
+## Registro de atores customizados e avatar local
+
+Além dos callbacks globais do jogador, foi confirmado um caminho melhor para registrar o ator auxiliar. ActorDBInit recebe categoria, objectId, tamanho da instância e callbacks. ActorDB::Instance->AddEntry() cria um ID dinâmico; Actor_Spawn() recupera a entrada pelo ID, aloca a instância e instala os callbacks.
+
+O exemplo upstream soh/soh/Enhancements/ExtraModes/IvanCoop.cpp usa esse mecanismo para registrar um ator customizado antes de chamá-lo por Actor_Spawn(). Já Anchor/DummyPlayer.cpp demonstra a reutilização controlada de armazenamento Player para inicializar e desenhar um modelo Link em um ator de rede.
+
+Para Ocarina 4 Time, isso indica um caminho de integração mais limpo do que duplicar ACTOR_PLAYER: registrar o avatar cooperativo na categoria ACTORCAT_NPC, com ID próprio e callbacks próprios. Como GET_PLAYER(play) busca apenas a cabeça de ACTORCAT_PLAYER, o Link original permanece como jogador principal. O ator auxiliar poderá reutilizar a estrutura Player para o modelo, mas seu update não poderá chamar o Player_Update global.
+
+A implementação do primeiro avatar local, seus critérios de aceitação e o escopo que ficará desativado estão descritos em docs/COOP_AVATAR_ACTOR.md. Esta descoberta não significa que o avatar já exista no executável.

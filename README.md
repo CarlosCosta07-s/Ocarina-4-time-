@@ -2,7 +2,7 @@
 
 Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
 
-> Estado atual: núcleo experimental 0.9.0. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
+> Estado atual: núcleo experimental 0.9.0. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. A investigação do upstream confirmou um caminho de registro de ator independente pelo ActorDB, documentado em docs/COOP_AVATAR_ACTOR.md. Esse caminho ainda não foi integrado nem compilado no fork; o projeto não é um mod carregável.
 
 ## Recursos do núcleo independente
 
@@ -40,6 +40,7 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 | Poses independentes de câmera | Implementadas e testadas no núcleo |
 | Viewports 1–4 | Implementados e testados no núcleo |
 | Chamada de PartyRuntime no update do fork Shipwright | Pendente |
+| Registro de um ator cooperativo independente pelo ActorDB | Caminho de API confirmado no upstream e documentado; implementação pendente | 
 | Criar/atualizar atores reais adicionais de Link | Pendente |
 | Aplicar câmera real ao objeto Camera do Shipwright | Pendente |
 | Compor viewports no renderizador | Pendente |
@@ -61,7 +62,7 @@ Os seis executáveis de teste mantêm as asserções ativas também em Release.
 
 O núcleo agora organiza dados para um personagem por jogador, mas não cria cópias reais do Link. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token de ator é apenas uma identidade opaca; não é dereferenciado nem possui o ator. O simulador de movimento 0.9.0 também é apenas uma base de teste e não substitui a física/colisão do jogo.
 
-Consulte docs/INPUT_PIPELINE.md, docs/PARTY_RUNTIME.md, docs/DISPLAY_MODES.md, docs/PLAYER_CONTEXTS.md, docs/PLAYER_MOVEMENT.md, docs/UPSTREAM_ARCHITECTURE.md e docs/SHIPWRIGHT_INTEGRATION.md.
+Consulte docs/INPUT_PIPELINE.md, docs/PARTY_RUNTIME.md, docs/DISPLAY_MODES.md, docs/PLAYER_CONTEXTS.md, docs/PLAYER_MOVEMENT.md, docs/UPSTREAM_ARCHITECTURE.md, docs/COOP_AVATAR_ACTOR.md e docs/SHIPWRIGHT_INTEGRATION.md.
 
 ## Regras
 
