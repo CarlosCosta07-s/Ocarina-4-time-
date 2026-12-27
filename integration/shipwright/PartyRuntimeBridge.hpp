@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace Ocarina4Time {
 
@@ -14,5 +15,6 @@ bool IsOnlineReady();
 bool IsOnlineCapacityRejected();
 std::uint32_t GetOnlinePeerId();
 std::uint8_t GetOnlineParticipantCount();
+std::string GetOnlineStatusMessage();
 
 } // namespace Ocarina4Time
