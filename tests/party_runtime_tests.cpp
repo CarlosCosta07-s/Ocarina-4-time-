@@ -1,0 +1,97 @@
+#include "party/PartyRuntime.hpp"
+
+#include <cassert>
+#include <cmath>
+#include <cstdint>
+
+struct MockOsContPad {
+    std::uint16_t button = 0;
+    std::int8_t stick_x = 0;
+    std::int8_t stick_y = 0;
+    std::int8_t right_stick_x = 0;
+    std::int8_t right_stick_y = 0;
+};
+
+struct MockShipwrightControlDeck {
+    MockOsContPad pads[4]{};
+    std::uint8_t connectedPorts = 0;
+
+    MockOsContPad* GetPads() { return pads; }
+    std::uint8_t* GetControllerBits() { return &connectedPorts; }
+};
+
+int main() {
+    using namespace party;
+
+    PartyRuntime runtime;
+    MockShipwrightControlDeck deck;
+    deck.connectedPorts = 0x03U;
+    deck.pads[0].button = 0x5000U; // Start + attack.
+    deck.pads[0].stick_x = 127;
+    deck.pads[0].right_stick_x = 80;
+    deck.pads[1].button = 0x1000U; // Start only.
+    deck.pads[1].stick_y = -127;
+
+    const PartyFrameResult joined = runtime.Tick(deck, 1920, 1080, 1.0F / 60.0F);
+    assert(joined.activePlayers == 2U);
+    assert(joined.globalActionOwner == 0U);
+    assert(joined.sessionEvents[0].type == SessionEventType::Joined);
+    assert(joined.sessionEvents[0].playerId == 0U);
+    assert(joined.sessionEvents[1].type == SessionEventType::Joined);
+    assert(joined.sessionEvents[1].playerId == 1U);
+
+    const PlayerFrameInput& player0Input = joined.playerInputs[0];
+    const PlayerFrameInput& player1Input = joined.playerInputs[1];
+    assert(player0Input.active && player0Input.controllerPort == 0U);
+    assert(player1Input.active && player1Input.controllerPort == 1U);
+    assert(player0Input.attackPressed && player0Input.attackHeld);
+    assert(!player0Input.menuPressed);
+    assert(!player1Input.menuPressed);
+    assert(player0Input.pressedButtons == 0x4000U);
+    assert(player0Input.move.x > 0.99F);
+    assert(player1Input.move.y < -0.99F);
+
+    const PlayerContext* context0 = runtime.GetContexts().Get(0U);
+    const PlayerContext* context1 = runtime.GetContexts().Get(1U);
+    assert(context0 != nullptr && context1 != nullptr);
+    assert(context0->viewport.width == 960 && context1->viewport.width == 960);
+    assert(context0->camera.initialized && context1->camera.initialized);
+    assert(std::fabs(context0->camera.yaw - context1->camera.yaw) > 0.001F);
+
+    const PartyFrameResult held = runtime.Tick(deck, 1920, 1080, 1.0F / 60.0F);
+    assert(held.activePlayers == 2U);
+    assert(held.playerInputs[0].attackHeld);
+    assert(!held.playerInputs[0].attackPressed);
+    assert(!held.playerInputs[0].menuPressed);
+    assert(held.sessionEvents[0].type == SessionEventType::None);
+
+    deck.connectedPorts = 0x01U;
+    deck.pads[1].button = 0U;
+    const PartyFrameResult onePlayer = runtime.Tick(deck, 1920, 1080, 1.0F / 60.0F);
+    assert(onePlayer.activePlayers == 1U);
+    assert(onePlayer.sessionEvents[1].type == SessionEventType::Left);
+    assert(runtime.GetContexts().Get(1U) == nullptr);
+    assert(runtime.GetContexts().Get(0U) != nullptr);
+    assert(onePlayer.globalActionOwner == 0U);
+    assert(runtime.GetContexts().Get(0U)->viewport.width == 1920);
+
+    const Viewport previousViewport = runtime.GetContexts().Get(0U)->viewport;
+    deck.pads[0].right_stick_x = 0;
+    const PartyFrameResult minimized = runtime.Tick(deck, 0, 0, 1.0F / 60.0F);
+    assert(minimized.activePlayers == 1U);
+    assert(runtime.GetContexts().Get(0U)->viewport.width == previousViewport.width);
+    assert(runtime.GetContexts().Get(0U)->viewport.height == previousViewport.height);
+
+    runtime.Reset();
+    assert(runtime.GetSession().GetPlayerCount() == 0U);
+    assert(runtime.GetContexts().GetActiveCount() == 0U);
+    assert(!runtime.GetContexts().GetGlobalActionOwner().has_value());
+
+    deck.connectedPorts = 0x01U;
+    deck.pads[0].button = 0x1000U;
+    const PartyFrameResult restarted = runtime.Tick(deck, 1280, 720, 1.0F / 60.0F);
+    assert(restarted.activePlayers == 1U);
+    assert(restarted.sessionEvents[0].type == SessionEventType::Joined);
+
+    return 0;
+}
