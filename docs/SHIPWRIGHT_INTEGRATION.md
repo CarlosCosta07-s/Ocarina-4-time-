@@ -1,8 +1,28 @@
 # Integração com Shipwright
 
+## Adaptador de entrada 0.6.0
+
+O núcleo agora tem `party::ShipwrightInputAdapter`, um adaptador header-only para a API já exposta pelo libultraship. Ele aceita um `LUS::ControlDeck` diretamente: lê `GetPads()` e a máscara apontada por `GetControllerBits()`, e entrega os snapshots ao `PadInputSampler`. A classe não inclui headers de Shipwright nem SDL; isso mantém o núcleo compilável e testável fora do jogo.
+
+Exemplo no fork, mantendo uma instância por sessão:
+
+```cpp
+party::ShipwrightInputAdapter shipwrightInput;
+
+// Dentro do update por frame, após obter LUS::ControlDeck* lusDeck:
+if (lusDeck != nullptr) {
+    auto rawPads = shipwrightInput.Sample(*lusDeck);
+    auto sessionEvents = party::UpdateLocalSession(localSession, rawPads);
+    auto playerInputs = party::ReadPlayerInputs(localSession, rawPads, inputSettings);
+    // Encaminhar playerInputs[playerId] ao contexto de gameplay correspondente.
+}
+```
+
+O adaptador deve ser chamado uma vez por frame. Recriar a instância continuamente apagaria o histórico de botões e quebraria a detecção de borda. `Reset()` é reservado para reinicialização explícita do estado de entrada.
+
 ## Estado do núcleo
 
-A versão 0.5.0 possui PlayerContextRegistry, que mantém um contexto por slot local. Cada contexto guarda a porta de controle, entrada de frame, estado de movimento, token opaco do ator, câmera independente e viewport. O registro preserva posição/câmera se o mesmo jogador permanecer no mesmo slot e porta, e limpa o contexto após a saída.
+A versão 0.6.0 possui `ShipwrightInputAdapter` e `PlayerContextRegistry`, que mantém um contexto por slot local. Cada contexto guarda a porta de controle, entrada de frame, estado de movimento, token opaco do ator, câmera independente e viewport. O registro preserva posição/câmera se o mesmo jogador permanecer no mesmo slot e porta, e limpa o contexto após a saída.
 
 O núcleo também escolhe um único participante ativo como proprietário das ações globais da campanha (pausa, diálogos, cutscenes, transições e salvamento). Se esse participante sair, o próximo slot ativo assume a propriedade.
 
@@ -18,7 +38,7 @@ O DummyPlayer do Anchor é uma referência para inicialização visual/animaçã
 
 ## Próximas etapas de integração
 
-1. Criar um adaptador dentro do fork que amostre os pads uma vez por frame e atualize o PlayerContextRegistry.
+1. Ligar `ShipwrightInputAdapter` ao update por frame do fork e encaminhar seus snapshots ao `PlayerContextRegistry` (adaptador do núcleo já implementado; ponto de chamada no fork pendente).
 2. Implementar um ator cooperativo de teste com ciclo de vida próprio, sem tocar no ator principal, começando por um personagem sem inventário nem ações globais.
 3. Roteá-lo para uma porta de controle específica e validar movimento independente no mesmo cenário.
 4. Separar colisão/atualização do segundo personagem dos caminhos globais do jogador principal.
