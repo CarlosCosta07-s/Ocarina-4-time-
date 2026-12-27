@@ -7,7 +7,7 @@
 namespace party {
 
 void PlayerContextRegistry::Sync(const LocalSession& session, const PlayerInputArray& inputs, int outputWidth,
-                                 int outputHeight, TwoPlayerLayout twoPlayerLayout) {
+                                 int outputHeight, TwoPlayerLayout twoPlayerLayout, DisplayMode displayMode) {
     mActiveCount = 0;
     mGlobalActionOwner.reset();
 
@@ -42,7 +42,26 @@ void PlayerContextRegistry::Sync(const LocalSession& session, const PlayerInputA
         }
     }
 
-    if (mActiveCount == 0 || outputWidth <= 0 || outputHeight <= 0) {
+    if (outputWidth > 0 && outputHeight > 0) {
+        mLastValidFullViewport = {0, 0, outputWidth, outputHeight};
+    }
+
+    if (mActiveCount == 0) {
+        return;
+    }
+
+    if (displayMode == DisplayMode::SingleScreen) {
+        if (mLastValidFullViewport.width > 0 && mLastValidFullViewport.height > 0) {
+            for (PlayerContext& context : mContexts) {
+                if (context.active) {
+                    context.viewport = mLastValidFullViewport;
+                }
+            }
+        }
+        return;
+    }
+
+    if (outputWidth <= 0 || outputHeight <= 0) {
         return;
     }
 
@@ -132,6 +151,7 @@ bool PlayerContextRegistry::CanPerformGlobalAction(std::uint8_t playerId, Global
 
 void PlayerContextRegistry::Reset() {
     mContexts = {};
+    mLastValidFullViewport = {};
     for (std::uint8_t playerId = 0; playerId < mContexts.size(); ++playerId) {
         mContexts[playerId].playerId = playerId;
     }
