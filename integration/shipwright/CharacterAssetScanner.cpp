@@ -311,19 +311,19 @@ void ScanCharacterAssetLibrary() {
             CharacterAssetSkeleton skeleton{};
             if (!TryReadSkeleton(path, skeleton)) {
                 ++scan.rejectedSkeletonCount;
-            } else {
+            } else if (scan.skeletons.size() < kMaximumSkeletonCandidates) {
                 scan.skeletons.push_back(std::move(skeleton));
-                if (scan.skeletons.size() >= kMaximumSkeletonCandidates) {
-                    scan.truncated = true;
-                }
+            } else {
+                scan.truncated = true;
             }
         }
 
         if (IsLikelyStaticDisplayListPath(path)) {
             CharacterAssetStaticMesh staticMesh{};
             if (TryReadStaticDisplayList(path, staticMesh)) {
-                scan.staticMeshes.push_back(std::move(staticMesh));
-                if (scan.staticMeshes.size() >= kMaximumStaticMeshCandidates) {
+                if (scan.staticMeshes.size() < kMaximumStaticMeshCandidates) {
+                    scan.staticMeshes.push_back(std::move(staticMesh));
+                } else {
                     scan.truncated = true;
                 }
             }
