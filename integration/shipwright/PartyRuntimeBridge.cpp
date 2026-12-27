@@ -1,6 +1,7 @@
 #include "PartyRuntimeBridge.hpp"
 
 #include "CoopAvatarActor.hpp"
+#include "InGameCharacterMenu.hpp"
 #include "OnlineRelayClient.hpp"
 #include "party/PartyRuntime.hpp"
 
@@ -710,9 +711,14 @@ void RegisterHooks() {
     });
     COND_HOOK(OnPlayDrawEnd, true, []() {
         CoopAvatarActor_EndAppearanceDraw(gPlayState);
+        DrawInGameCharacterMenu(gPlayState);
+    });
+    COND_HOOK(OnKaleidoscopeUpdate, true, []() {
+        UpdateInGameCharacterMenu(gPlayState);
     });
     COND_HOOK(OnPlayDestroy, true, []() {
         CoopAvatarActor_ResetAppearanceDraw();
+        ResetInGameCharacterMenu();
     });
     COND_HOOK(OnPlayerUpdate, true, []() {
         if (sWasEnabled && CVarGetInteger(CVAR_PARTY_ENABLED, 0) != 0) {
