@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(ocarina_4_time_core VERSION 0.6.0 LANGUAGES CXX)
+project(ocarina_4_time_core VERSION 0.7.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,6 +12,7 @@ add_library(ocarina_4_time_core
     src/CameraRig.cpp
     src/InputBridge.cpp
     src/PlayerContext.cpp
+    src/PartyRuntime.cpp
 )
 target_include_directories(ocarina_4_time_core PUBLIC include)
 
@@ -37,20 +38,26 @@ if(PARTY_BUILD_TESTS)
     add_executable(shipwright_input_adapter_tests tests/shipwright_input_adapter_tests.cpp)
     target_link_libraries(shipwright_input_adapter_tests PRIVATE ocarina_4_time_core)
 
+    add_executable(party_runtime_tests tests/party_runtime_tests.cpp)
+    target_link_libraries(party_runtime_tests PRIVATE ocarina_4_time_core)
+
     if(MSVC)
         target_compile_options(party_core_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
         target_compile_options(input_bridge_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
         target_compile_options(player_context_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
         target_compile_options(shipwright_input_adapter_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
+        target_compile_options(party_runtime_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
     else()
         target_compile_options(party_core_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
         target_compile_options(input_bridge_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
         target_compile_options(player_context_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
         target_compile_options(shipwright_input_adapter_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
+        target_compile_options(party_runtime_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
     endif()
 
     add_test(NAME party_core_tests COMMAND party_core_tests)
     add_test(NAME input_bridge_tests COMMAND input_bridge_tests)
     add_test(NAME player_context_tests COMMAND player_context_tests)
     add_test(NAME shipwright_input_adapter_tests COMMAND shipwright_input_adapter_tests)
+    add_test(NAME party_runtime_tests COMMAND party_runtime_tests)
 endif()
