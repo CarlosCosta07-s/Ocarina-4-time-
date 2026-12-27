@@ -36,11 +36,13 @@ target_sources(soh PRIVATE
     "${CMAKE_CURRENT_LIST_DIR}/CoopAvatarActor.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/PartyRuntimeBridge.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/PartyMenu.cpp"
+    "${CMAKE_CURRENT_LIST_DIR}/InGameCharacterMenu.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/CharacterAssetScanner.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/OnlineRelayClient.cpp"
     "${CMAKE_CURRENT_LIST_DIR}/CharacterAssetScanner.hpp"
     "${CMAKE_CURRENT_LIST_DIR}/CoopAvatarActor.hpp"
     "${CMAKE_CURRENT_LIST_DIR}/PartyRuntimeBridge.hpp"
+    "${CMAKE_CURRENT_LIST_DIR}/InGameCharacterMenu.hpp"
     "${CMAKE_CURRENT_LIST_DIR}/OnlineRelayClient.hpp"
 )
 
