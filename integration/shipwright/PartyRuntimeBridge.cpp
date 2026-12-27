@@ -47,6 +47,7 @@ bool sWasEnabled = false;
 bool sOnlineStarted = false;
 std::atomic<bool> sOnlineCapacityRejected{false};
 std::atomic<std::uint8_t> sOnlineParticipantCount{0U};
+std::string sOnlineStatusMessage{};
 std::string sOnlineRoomCode{};
 std::string sOnlineHost{};
 std::string sOnlinePlayerName{};
@@ -192,6 +193,7 @@ void ResetOnlineState() {
     sOnlineStarted = false;
     sOnlineCapacityRejected = false;
     sOnlineParticipantCount = 0U;
+    sOnlineStatusMessage.clear();
     sOnlineRoomCode.clear();
     sOnlineHost.clear();
     sOnlinePlayerName.clear();
@@ -229,6 +231,24 @@ void UpdateOnlineRelay() {
         sOnlinePlayerName = playerName;
     }
 
+    // Consume connection notices before checking readiness: DISABLE_ANCHOR
+    // marks the transport unready before its packet reaches the game thread.
+    const std::vector<nlohmann::json> incomingPackets = sOnlineRelay.DrainIncoming();
+    for (const nlohmann::json& packet : incomingPackets) {
+        if (!packet.is_object()) {
+            continue;
+        }
+        const std::string type = packet.value("type", std::string{});
+        if (type == "SERVER_MESSAGE" && packet.contains("message") && packet["message"].is_string()) {
+            sOnlineStatusMessage = packet["message"].get<std::string>();
+            if (sOnlineStatusMessage.size() > 512U) {
+                sOnlineStatusMessage.resize(512U);
+            }
+        } else if (type == "DISABLE_ANCHOR") {
+            sOnlineStatusMessage = "Anchor disabled this connection.";
+        }
+    }
+
     if (!sOnlineRelay.IsReady()) {
         sOnlineCapacityRejected = false;
         sOnlineParticipantCount = 0U;
@@ -248,7 +268,7 @@ void UpdateOnlineRelay() {
         sRemotePeerIds.fill(0U);
     }
 
-    for (const nlohmann::json& packet : sOnlineRelay.DrainIncoming()) {
+    for (const nlohmann::json& packet : incomingPackets) {
         try {
             if (!packet.is_object()) {
                 continue;
@@ -614,6 +634,10 @@ std::uint32_t GetOnlinePeerId() {
 
 std::uint8_t GetOnlineParticipantCount() {
     return sOnlineParticipantCount.load();
+}
+
+std::string GetOnlineStatusMessage() {
+    return sOnlineStatusMessage;
 }
 
 } // namespace Ocarina4Time
