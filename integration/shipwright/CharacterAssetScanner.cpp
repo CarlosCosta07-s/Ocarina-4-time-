@@ -8,6 +8,10 @@
 #include <ship/resource/Resource.h>
 #include <fast/resource/ResourceType.h>
 #include <fast/resource/type/DisplayList.h>
+#include <fast/resource/type/Vertex.h>
+#include <fast/lus_gbi.h>
+#include <libultraship/bridge/resourcebridge.h>
+#include <libultraship/libultra/gbi.h>
 
 #include <algorithm>
 #include <cstdlib>
@@ -24,6 +28,9 @@ constexpr std::size_t kMaximumIndexedResources = 100000U;
 constexpr std::size_t kMaximumSkeletonCandidates = 1024U;
 constexpr std::size_t kMaximumStaticMeshCandidates = 4096U;
 constexpr std::size_t kMaximumLimbsPerSkeleton = 255U;
+constexpr std::size_t kMaximumBoundsInstructionsPerScan = 250000U;
+constexpr std::size_t kMaximumBoundsVerticesPerScan = 2000000U;
+constexpr std::size_t kMaximumBoundsRecursionDepth = 24U;
 
 CharacterAssetScanResult sCharacterAssetScanResult{};
 
@@ -116,6 +123,28 @@ bool IsSkeletonLimbResource(const std::shared_ptr<Ship::IResource>& resource) {
            resource->GetInitData()->Type == static_cast<std::uint32_t>(SOH::ResourceType::SOH_SkeletonLimb);
 }
 
+struct BoundsScanBudget {
+    std::size_t remainingInstructions = kMaximumBoundsInstructionsPerScan;
+    std::size_t remainingVertices = kMaximumBoundsVerticesPerScan;
+    bool exhausted = false;
+};
+
+struct BoundsTraversal {
+    explicit BoundsTraversal(BoundsScanBudget& scanBudget) : budget(scanBudget) {
+    }
+
+    party::CharacterMeshBounds bounds{};
+    bool complete = true;
+    BoundsScanBudget& budget;
+    std::unordered_set<std::string> visitedDisplayLists{};
+    std::unordered_set<std::string> activeDisplayLists{};
+};
+
+party::CharacterMeshBounds AnalyzeDisplayListBounds(const std::string& primaryPath,
+                                                     const std::string& secondaryPath,
+                                                     BoundsScanBudget& budget,
+                                                     bool& complete);
+
 bool HasDisplayList(const SOH::SkeletonLimb& limb) {
     switch (limb.limbType) {
         case SOH::LimbType::Standard:
@@ -140,7 +169,8 @@ bool HasDisplayList(const SOH::SkeletonLimb& limb) {
 
 CharacterAssetLimb BuildLimbRecord(const std::string& limbPath,
                                    std::uint16_t hookIndex,
-                                   const SOH::SkeletonLimb& limb) {
+                                   const SOH::SkeletonLimb& limb,
+                                   BoundsScanBudget& boundsBudget) {
     CharacterAssetLimb record{};
     record.hookLimbIndex = hookIndex;
     record.resourcePath = limbPath;
@@ -173,6 +203,13 @@ CharacterAssetLimb BuildLimbRecord(const std::string& limbPath,
     record.jointX = limb.transX;
     record.jointY = limb.transY;
     record.jointZ = limb.transZ;
+    if (!record.requiresSpecializedRenderer &&
+        (record.kind == CharacterAssetLimbKind::Standard || record.kind == CharacterAssetLimbKind::Lod)) {
+        record.vertexBounds = AnalyzeDisplayListBounds(record.primaryDisplayListPath,
+                                                       record.secondaryDisplayListPath,
+                                                       boundsBudget,
+                                                       record.vertexBoundsComplete);
+    }
     return record;
 }
 
@@ -188,7 +225,210 @@ bool IsLikelyStaticDisplayListPath(const std::string& path) {
            (EndsWith(path, "DL") || EndsWith(path, "DList"));
 }
 
-bool TryReadStaticDisplayList(const std::string& path, CharacterAssetStaticMesh& output) {
+bool ReadVertexRange(const std::string& path,
+                     std::size_t firstVertex,
+                     std::size_t vertexCount,
+                     BoundsTraversal& traversal) {
+    if (path.empty() || vertexCount == 0U) {
+        return !path.empty();
+    }
+    if (vertexCount > traversal.budget.remainingVertices) {
+        traversal.complete = false;
+        traversal.budget.exhausted = true;
+        return false;
+    }
+
+    std::shared_ptr<Ship::IResource> resource = ResourceMgr_GetResourceByNameHandlingMQ(path.c_str());
+    if (resource == nullptr || resource->GetInitData() == nullptr ||
+        resource->GetInitData()->Type != static_cast<std::uint32_t>(Fast::ResourceType::Vertex)) {
+        traversal.complete = false;
+        return false;
+    }
+
+    const auto* vertexResource = static_cast<const Fast::Vertex*>(resource.get());
+    const std::size_t availableVertices = vertexResource->VertexList.size();
+    if (firstVertex > availableVertices || vertexCount > availableVertices - firstVertex) {
+        traversal.complete = false;
+        return false;
+    }
+
+    traversal.budget.remainingVertices -= vertexCount;
+    for (std::size_t index = firstVertex; index < firstVertex + vertexCount; ++index) {
+        const Vtx& vertex = vertexResource->VertexList[index];
+        const party::Vec3 position{
+            static_cast<float>(vertex.v.ob[0]),
+            static_cast<float>(vertex.v.ob[1]),
+            static_cast<float>(vertex.v.ob[2]),
+        };
+        if (!traversal.bounds.IncludeVertex(position)) {
+            traversal.complete = false;
+        }
+    }
+    return true;
+}
+
+std::string ResolveResourcePathFromHash(std::uint64_t hash) {
+    const char* resourceName = ResourceGetNameByCrc(hash);
+    return resourceName == nullptr ? std::string{} : NormalizeResourcePath(resourceName);
+}
+
+bool ScanDisplayListBounds(const std::string& rawPath, BoundsTraversal& traversal, std::size_t depth) {
+    const std::string path = NormalizeResourcePath(rawPath.c_str());
+    if (path.empty() || depth >= kMaximumBoundsRecursionDepth) {
+        traversal.complete = false;
+        return false;
+    }
+    if (traversal.activeDisplayLists.find(path) != traversal.activeDisplayLists.end()) {
+        traversal.complete = false;
+        return false;
+    }
+    if (traversal.visitedDisplayLists.find(path) != traversal.visitedDisplayLists.end()) {
+        return true;
+    }
+
+    std::shared_ptr<Ship::IResource> resource = ResourceMgr_GetResourceByNameHandlingMQ(path.c_str());
+    if (resource == nullptr || resource->GetInitData() == nullptr ||
+        resource->GetInitData()->Type != static_cast<std::uint32_t>(Fast::ResourceType::DisplayList)) {
+        traversal.complete = false;
+        return false;
+    }
+
+    const auto* displayList = static_cast<const Fast::DisplayList*>(resource.get());
+    if (displayList->Instructions.empty()) {
+        traversal.complete = false;
+        return false;
+    }
+
+    traversal.activeDisplayLists.insert(path);
+    bool success = true;
+    const auto& instructions = displayList->Instructions;
+    for (std::size_t index = 0U; index < instructions.size(); ++index) {
+        if (traversal.budget.remainingInstructions == 0U) {
+            traversal.complete = false;
+            traversal.budget.exhausted = true;
+            success = false;
+            break;
+        }
+        --traversal.budget.remainingInstructions;
+
+        const Gfx& instruction = instructions[index];
+        const std::uint8_t opcode = static_cast<std::uint8_t>(
+            static_cast<std::uint32_t>(instruction.words.w0) >> 24U);
+
+        if (opcode == static_cast<std::uint8_t>(Fast::OTR_G_VTX_OTR_FILEPATH)) {
+            if (index + 1U >= instructions.size()) {
+                traversal.complete = false;
+                success = false;
+                break;
+            }
+            const char* vertexPath = reinterpret_cast<const char*>(
+                static_cast<std::uintptr_t>(instruction.words.w1));
+            const Gfx& parameters = instructions[index + 1U];
+            const std::size_t count = static_cast<std::uint32_t>(parameters.words.w0);
+            const std::uint32_t packedOffsets = static_cast<std::uint32_t>(parameters.words.w1);
+            const std::size_t firstVertex = packedOffsets & 0xFFFFU;
+            if (vertexPath == nullptr ||
+                !ReadVertexRange(NormalizeResourcePath(vertexPath), firstVertex, count, traversal)) {
+                traversal.complete = false;
+                success = false;
+            }
+            ++index; // The following Gfx contains vertex count and source offset, not an RSP opcode.
+            continue;
+        }
+
+        if (opcode == static_cast<std::uint8_t>(Fast::OTR_G_VTX_OTR_HASH)) {
+            if (index + 1U >= instructions.size()) {
+                traversal.complete = false;
+                success = false;
+                break;
+            }
+            const std::uint32_t commandWord = static_cast<std::uint32_t>(instruction.words.w0);
+            const std::size_t count = (commandWord >> 12U) & 0xFFU;
+            const std::size_t byteOffset = static_cast<std::uint32_t>(instruction.words.w1);
+            const std::uint64_t hash =
+                (static_cast<std::uint64_t>(static_cast<std::uint32_t>(instructions[index + 1U].words.w0)) << 32U) |
+                static_cast<std::uint32_t>(instructions[index + 1U].words.w1);
+            if (byteOffset > 0xFFFFFU || byteOffset % sizeof(Vtx) != 0U ||
+                !ReadVertexRange(ResolveResourcePathFromHash(hash), byteOffset / sizeof(Vtx), count, traversal)) {
+                // The runtime also accepts direct vertex pointers here. The scanner deliberately
+                // avoids dereferencing those pointers because their lifetime is not owned by the archive.
+                traversal.complete = false;
+                success = false;
+            }
+            ++index; // Hash payload occupies the next Gfx.
+            continue;
+        }
+
+        if (opcode == static_cast<std::uint8_t>(Fast::OTR_G_DL_OTR_FILEPATH)) {
+            const char* displayListPath = reinterpret_cast<const char*>(
+                static_cast<std::uintptr_t>(instruction.words.w1));
+            if (displayListPath == nullptr ||
+                !ScanDisplayListBounds(displayListPath, traversal, depth + 1U)) {
+                traversal.complete = false;
+                success = false;
+            }
+            continue;
+        }
+
+        if (opcode == static_cast<std::uint8_t>(Fast::OTR_G_DL_OTR_HASH)) {
+            if (index + 1U >= instructions.size()) {
+                traversal.complete = false;
+                success = false;
+                break;
+            }
+            const std::uint64_t hash =
+                (static_cast<std::uint64_t>(static_cast<std::uint32_t>(instructions[index + 1U].words.w0)) << 32U) |
+                static_cast<std::uint32_t>(instructions[index + 1U].words.w1);
+            const std::string nestedPath = ResolveResourcePathFromHash(hash);
+            if (nestedPath.empty() || !ScanDisplayListBounds(nestedPath, traversal, depth + 1U)) {
+                traversal.complete = false;
+                success = false;
+            }
+            ++index; // Hash payload occupies the next Gfx.
+            continue;
+        }
+
+        // Legacy segmented G_VTX/G_DL references need the running segment table.
+        // They are intentionally reported as partial rather than guessed from raw addresses.
+        if (opcode == static_cast<std::uint8_t>(Fast::F3DEX_G_VTX) ||
+            opcode == static_cast<std::uint8_t>(Fast::F3DEX2_G_VTX) ||
+            opcode == static_cast<std::uint8_t>(Fast::F3DEX_G_DL) ||
+            opcode == static_cast<std::uint8_t>(Fast::F3DEX2_G_DL)) {
+            traversal.complete = false;
+        }
+    }
+
+    traversal.activeDisplayLists.erase(path);
+    traversal.visitedDisplayLists.insert(path);
+    return success;
+}
+
+party::CharacterMeshBounds AnalyzeDisplayListBounds(const std::string& primaryPath,
+                                                     const std::string& secondaryPath,
+                                                     BoundsScanBudget& budget,
+                                                     bool& complete) {
+    BoundsTraversal traversal(budget);
+    bool foundDisplayList = false;
+    if (!primaryPath.empty()) {
+        foundDisplayList = true;
+        if (!ScanDisplayListBounds(primaryPath, traversal, 0U)) {
+            traversal.complete = false;
+        }
+    }
+    if (!secondaryPath.empty()) {
+        foundDisplayList = true;
+        if (!ScanDisplayListBounds(secondaryPath, traversal, 0U)) {
+            traversal.complete = false;
+        }
+    }
+
+    complete = foundDisplayList && traversal.complete && traversal.bounds.IsValid();
+    return traversal.bounds;
+}
+
+bool TryReadStaticDisplayList(const std::string& path,
+                              CharacterAssetStaticMesh& output,
+                              BoundsScanBudget& boundsBudget) {
     std::shared_ptr<Ship::IResource> resource = ResourceMgr_GetResourceByNameHandlingMQ(path.c_str());
     if (resource == nullptr || resource->GetInitData() == nullptr ||
         resource->GetInitData()->Type != static_cast<std::uint32_t>(Fast::ResourceType::DisplayList)) {
@@ -206,12 +446,15 @@ bool TryReadStaticDisplayList(const std::string& path, CharacterAssetStaticMesh&
     candidate.objectFolder = GetObjectFolder(path);
     candidate.instructionCount = displayList->Instructions.size();
     candidate.isCustomAsset = resource->GetInitData()->IsCustom;
+    candidate.vertexBounds = AnalyzeDisplayListBounds(path, {}, boundsBudget,
+                                                       candidate.vertexBoundsComplete);
     output = std::move(candidate);
     return true;
 }
 
 
-bool TryReadSkeleton(const std::string& path, CharacterAssetSkeleton& output) {
+bool TryReadSkeleton(const std::string& path, CharacterAssetSkeleton& output,
+                     BoundsScanBudget& boundsBudget) {
     std::shared_ptr<Ship::IResource> resource = ResourceMgr_GetResourceByNameHandlingMQ(path.c_str());
     if (!IsSkeletonResource(resource)) {
         return false;
@@ -250,7 +493,7 @@ bool TryReadSkeleton(const std::string& path, CharacterAssetSkeleton& output) {
         // Shipwright's limb draw hooks use a one-based index: root segment 0
         // is passed to callbacks as limb 1.
         const std::uint16_t hookIndex = static_cast<std::uint16_t>(limbIndex + 1U);
-        CharacterAssetLimb record = BuildLimbRecord(limbPath, hookIndex, *limb);
+        CharacterAssetLimb record = BuildLimbRecord(limbPath, hookIndex, *limb, boundsBudget);
         if (record.hasDisplayList && !record.requiresSpecializedRenderer &&
             (record.kind == CharacterAssetLimbKind::Standard || record.kind == CharacterAssetLimbKind::Lod)) {
             ++candidate.drawableLimbCount;
@@ -332,6 +575,7 @@ void ScanCharacterAssetLibrary() {
     // First pass: discover skeletons and collect the display-list resources
     // already referenced by their limbs.
     std::unordered_set<std::string> skeletonDisplayLists{};
+    BoundsScanBudget boundsBudget{};
     for (const std::string& path : resourcePaths) {
         if (!IsLikelySkeletonPath(path)) {
             continue;
@@ -343,7 +587,7 @@ void ScanCharacterAssetLibrary() {
         }
 
         CharacterAssetSkeleton skeleton{};
-        if (!TryReadSkeleton(path, skeleton)) {
+        if (!TryReadSkeleton(path, skeleton, boundsBudget)) {
             ++scan.rejectedSkeletonCount;
             continue;
         }
@@ -372,7 +616,7 @@ void ScanCharacterAssetLibrary() {
         }
 
         CharacterAssetStaticMesh staticMesh{};
-        if (TryReadStaticDisplayList(path, staticMesh)) {
+        if (TryReadStaticDisplayList(path, staticMesh, boundsBudget)) {
             staticMesh.referencedBySkeleton = skeletonDisplayLists.find(path) != skeletonDisplayLists.end();
             scan.staticMeshes.push_back(std::move(staticMesh));
         }
@@ -393,9 +637,13 @@ void ScanCharacterAssetLibrary() {
                   return left.resourcePath < right.resourcePath;
               });
     scan.scanned = true;
+    scan.boundsBudgetExhausted = boundsBudget.exhausted;
     scan.statusMessage = scan.skeletons.empty() && scan.staticMeshes.empty()
                              ? "No compatible skeletons or static display lists were found."
                              : "Character asset scan completed.";
+    if (scan.boundsBudgetExhausted) {
+        scan.statusMessage += " Geometry analysis reached its safety budget; some bounds are incomplete.";
+    }
     sCharacterAssetScanResult = std::move(scan);
 }
 
