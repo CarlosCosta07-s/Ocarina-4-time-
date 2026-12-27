@@ -42,6 +42,7 @@ OnlineRelayClient sOnlineRelay{};
 std::array<std::uint32_t, party::kMaxLocalPlayers> sRemotePeerIds{};
 bool sWasEnabled = false;
 bool sOnlineStarted = false;
+bool sOnlineCapacityRejected = false;
 std::string sOnlineRoomCode{};
 std::string sOnlineHost{};
 std::string sOnlinePlayerName{};
@@ -178,6 +179,7 @@ bool ParseRemoteVisualState(const nlohmann::json& packet, party::RemotePlayerVis
 void ResetOnlineState() {
     sOnlineRelay.Disconnect();
     sOnlineStarted = false;
+    sOnlineCapacityRejected = false;
     sOnlineRoomCode.clear();
     sOnlineHost.clear();
     sOnlinePlayerName.clear();
@@ -216,6 +218,7 @@ void UpdateOnlineRelay() {
     }
 
     if (!sOnlineRelay.IsReady()) {
+        sOnlineCapacityRejected = false;
         if (sPartyRuntime.GetOnlineSession().IsInRoom()) {
             sPartyRuntime.GetOnlineSession().Reset();
             sRemotePeerIds.fill(0U);
@@ -225,8 +228,9 @@ void UpdateOnlineRelay() {
 
     const std::uint32_t localPeerId = sOnlineRelay.GetLocalPeerId();
     party::OnlineSession& online = sPartyRuntime.GetOnlineSession();
-    if (!online.IsInRoom() || online.GetLocalPeerId() != localPeerId ||
-        online.GetRoomCode() != roomCode) {
+    if (!sOnlineCapacityRejected &&
+        (!online.IsInRoom() || online.GetLocalPeerId() != localPeerId ||
+         online.GetRoomCode() != roomCode)) {
         online.OpenRoom(roomCode, localPeerId, 0U);
         sRemotePeerIds.fill(0U);
     }
@@ -254,6 +258,46 @@ void UpdateOnlineRelay() {
             }
             std::sort(peers.begin(), peers.end());
             peers.erase(std::unique(peers.begin(), peers.end()), peers.end());
+
+            // Anchor does not enforce a room-size limit. Pick the four lowest
+            // client IDs (including this client) so every participant uses the
+            // same deterministic roster instead of each client selecting a
+            // different subset when more than four clients join the room.
+            std::vector<std::uint32_t> participants = peers;
+            participants.push_back(localPeerId);
+            std::sort(participants.begin(), participants.end());
+            participants.erase(std::unique(participants.begin(), participants.end()), participants.end());
+
+            const std::size_t admittedCount =
+                std::min(participants.size(), static_cast<std::size_t>(party::kMaxLocalPlayers));
+            bool localPlayerAdmitted = false;
+            std::vector<std::uint32_t> admittedPeers;
+            admittedPeers.reserve(admittedCount > 0U ? admittedCount - 1U : 0U);
+            for (std::size_t i = 0U; i < admittedCount; ++i) {
+                if (participants[i] == localPeerId) {
+                    localPlayerAdmitted = true;
+                } else {
+                    admittedPeers.push_back(participants[i]);
+                }
+            }
+
+            if (!localPlayerAdmitted) {
+                // This client remains connected to Anchor but is outside the
+                // deterministic four-player game roster. It must not publish
+                // snapshots or keep stale remote avatars alive.
+                online.Reset();
+                sRemotePeerIds.fill(0U);
+                sOnlineCapacityRejected = true;
+                continue;
+            }
+
+            peers.swap(admittedPeers);
+            if (sOnlineCapacityRejected || !online.IsInRoom() ||
+                online.GetLocalPeerId() != localPeerId || online.GetRoomCode() != roomCode) {
+                sOnlineCapacityRejected = false;
+                online.OpenRoom(roomCode, localPeerId, 0U);
+                sRemotePeerIds.fill(0U);
+            }
 
             // Preserve existing peer-to-player assignments when the relay broadcasts
             // a roster update. Rebuilding every slot caused avatars to be discarded
