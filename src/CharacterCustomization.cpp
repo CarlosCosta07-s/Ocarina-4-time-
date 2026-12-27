@@ -196,24 +196,21 @@ bool ComputeCharacterFitTransform(const CharacterPartMeshFragment& fragment,
                                   CharacterFitTransform& output) {
     Vec3 sourceExtent{};
     Vec3 targetExtent{};
-    Vec3 rotatedSourceExtent{};
+    float maximumContainedScale = 0.0F;
     if (!IsValidBounds(fragment.sourceBounds, sourceExtent) ||
         !IsValidBounds(fragment.targetBounds, targetExtent) ||
         !IsFiniteVec3(fragment.sourceAnchor) || !IsFiniteVec3(fragment.targetAnchor) ||
         !IsFiniteVec3(fragment.rotationOffsetRadians) ||
-        !GetRotatedBoundsExtent(fragment.sourceBounds, fragment.rotationOffsetRadians,
-                                rotatedSourceExtent)) {
+        !GetMaximumContainedScale(fragment.sourceBounds, fragment.targetBounds,
+                                  fragment.sourceAnchor, fragment.targetAnchor,
+                                  fragment.rotationOffsetRadians, maximumContainedScale)) {
         return false;
     }
 
-    // Fit the rotated axis-aligned bounds, not the unrotated donor box.
-    // Uniform scaling preserves proportions while containing the rotated mesh.
-    const float scale = std::min({
-        targetExtent.x / rotatedSourceExtent.x,
-        targetExtent.y / rotatedSourceExtent.y,
-        targetExtent.z / rotatedSourceExtent.z,
-    });
-    if (!IsFinite(scale) || scale < kMinimumFitScale || scale > kMaximumFitScale) {
+    // Uniform scale is bounded by every rotated source-bound corner measured
+    // from the donor anchor and every available margin around the target anchor.
+    const float scale = std::min(maximumContainedScale, kMaximumFitScale);
+    if (!IsFinite(scale) || scale < kMinimumFitScale) {
         return false;
     }
 
