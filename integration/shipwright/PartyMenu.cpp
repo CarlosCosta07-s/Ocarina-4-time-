@@ -106,8 +106,8 @@ void DrawCharacterModelExplorer() {
     ImGui::Spacing();
     ImGui::SeparatorText("3D model asset explorer");
     ImGui::TextWrapped(
-        "Scan articulated models available in the current game resources. This reads skeleton metadata and lists "
-        "members with reusable display lists; it does not extract or replace meshes yet.");
+        "Scan articulated models and static display-list resources available in the current game archive. "
+        "This indexes source meshes; it does not replace Link's geometry yet.");
 
     if (ImGui::Button("Scan available character models##O4TAssetScan")) {
         ScanCharacterAssetLibrary();
@@ -119,78 +119,117 @@ void DrawCharacterModelExplorer() {
         return;
     }
 
-    ImGui::Text("%zu resources inspected; %zu compatible skeletons; %zu rejected candidates.",
-                scan.examinedResourceCount, scan.skeletons.size(), scan.rejectedSkeletonCount);
+    ImGui::Text("%zu resources inspected; %zu skeletons; %zu static meshes; %zu rejected skeletons.",
+                scan.examinedResourceCount, scan.skeletons.size(),
+                scan.staticMeshes.size(), scan.rejectedSkeletonCount);
     if (scan.truncated) {
         ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f),
-                           "The result was capped at the maximum candidate count.");
+                           "The result reached the configured candidate cap.");
     }
     ImGui::TextWrapped("%s", scan.statusMessage.c_str());
 
+    ImGui::SeparatorText("Articulated skeletons");
     if (scan.skeletons.empty()) {
-        return;
-    }
+        ImGui::TextDisabled("No compatible skeletons found.");
+    } else {
+        static int selectedSkeletonIndex = 0;
+        selectedSkeletonIndex = std::clamp(
+            selectedSkeletonIndex, 0, static_cast<int>(scan.skeletons.size()) - 1);
 
-    static int selectedSkeletonIndex = 0;
-    selectedSkeletonIndex = std::clamp(
-        selectedSkeletonIndex, 0, static_cast<int>(scan.skeletons.size()) - 1);
-
-    const char* selectedName = scan.skeletons[static_cast<std::size_t>(selectedSkeletonIndex)]
-                                   .displayName.c_str();
-    if (ImGui::BeginCombo("Source skeleton##O4TSourceSkeleton", selectedName)) {
-        for (int index = 0; index < static_cast<int>(scan.skeletons.size()); ++index) {
-            const bool selected = selectedSkeletonIndex == index;
-            const std::string label =
-                scan.skeletons[static_cast<std::size_t>(index)].displayName + "##O4TSkeleton" +
-                std::to_string(index);
-            if (ImGui::Selectable(label.c_str(), selected)) {
-                selectedSkeletonIndex = index;
+        const CharacterAssetSkeleton& selectedSkeleton =
+            scan.skeletons[static_cast<std::size_t>(selectedSkeletonIndex)];
+        if (ImGui::BeginCombo("Source skeleton##O4TSourceSkeleton",
+                              selectedSkeleton.displayName.c_str())) {
+            for (int index = 0; index < static_cast<int>(scan.skeletons.size()); ++index) {
+                const bool selected = selectedSkeletonIndex == index;
+                const std::string label =
+                    scan.skeletons[static_cast<std::size_t>(index)].displayName + "##O4TSkeleton" +
+                    std::to_string(index);
+                if (ImGui::Selectable(label.c_str(), selected)) {
+                    selectedSkeletonIndex = index;
+                }
+                if (selected) {
+                    ImGui::SetItemDefaultFocus();
+                }
             }
-            if (selected) {
-                ImGui::SetItemDefaultFocus();
+            ImGui::EndCombo();
+        }
+
+        const CharacterAssetSkeleton& skeleton =
+            scan.skeletons[static_cast<std::size_t>(selectedSkeletonIndex)];
+        ImGui::Text("Rig: %s | limbs: %u | rigid: %u | skinned: %u | specialized: %u",
+                    GetCharacterAssetSkeletonKindName(skeleton.skeletonKind),
+                    static_cast<unsigned>(skeleton.limbCount),
+                    static_cast<unsigned>(skeleton.drawableLimbCount),
+                    static_cast<unsigned>(skeleton.skinnedLimbCount),
+                    static_cast<unsigned>(skeleton.specializedLimbCount));
+        ImGui::TextWrapped("Resource: %s", skeleton.resourcePath.c_str());
+
+        if (ImGui::BeginChild("O4TCharacterAssetLimbs", ImVec2(0.0f, 180.0f), true)) {
+            for (const CharacterAssetLimb& limb : skeleton.limbs) {
+                const char* meshStatus = !limb.hasDisplayList
+                                             ? "no mesh"
+                                             : (limb.requiresSpecializedRenderer
+                                                    ? "specialized renderer required"
+                                                    : "rigid mesh available");
+                ImGui::BulletText(
+                    "Hook limb %u | %s | %s | joint (%d, %d, %d)",
+                    static_cast<unsigned>(limb.hookLimbIndex),
+                    GetCharacterAssetLimbKindName(limb.kind), meshStatus,
+                    static_cast<int>(limb.jointX), static_cast<int>(limb.jointY),
+                    static_cast<int>(limb.jointZ));
+                ImGui::TextDisabled("Limb resource: %s", limb.resourcePath.c_str());
+                if (!limb.primaryDisplayListPath.empty()) {
+                    ImGui::TextDisabled("Mesh: %s", limb.primaryDisplayListPath.c_str());
+                }
+                if (!limb.secondaryDisplayListPath.empty()) {
+                    ImGui::TextDisabled("Secondary mesh: %s", limb.secondaryDisplayListPath.c_str());
+                }
             }
         }
-        ImGui::EndCombo();
+        ImGui::EndChild();
+        ImGui::TextWrapped(
+            "Only Standard and LOD display-list limbs are immediate rigid donor candidates. Curve and skinned "
+            "limbs need their own deformation or hierarchy adapter.");
     }
 
-    const CharacterAssetSkeleton& skeleton =
-        scan.skeletons[static_cast<std::size_t>(selectedSkeletonIndex)];
-    ImGui::Text("Rig: %s | limbs: %u | rigid meshes: %u | skinned: %u | specialized: %u",
-                GetCharacterAssetSkeletonKindName(skeleton.skeletonKind),
-                static_cast<unsigned>(skeleton.limbCount),
-                static_cast<unsigned>(skeleton.drawableLimbCount),
-                static_cast<unsigned>(skeleton.skinnedLimbCount),
-                static_cast<unsigned>(skeleton.specializedLimbCount));
-    ImGui::TextWrapped("Resource: %s", skeleton.resourcePath.c_str());
+    ImGui::SeparatorText("Static meshes without a skeleton");
+    if (scan.staticMeshes.empty()) {
+        ImGui::TextDisabled("No static display-list resources found.");
+    } else {
+        static int selectedStaticMeshIndex = 0;
+        selectedStaticMeshIndex = std::clamp(
+            selectedStaticMeshIndex, 0, static_cast<int>(scan.staticMeshes.size()) - 1);
 
-    if (ImGui::BeginChild("O4TCharacterAssetLimbs", ImVec2(0.0f, 180.0f), true)) {
-        for (const CharacterAssetLimb& limb : skeleton.limbs) {
-            const char* meshStatus = !limb.hasDisplayList
-                                         ? "no mesh"
-                                         : (limb.requiresSpecializedRenderer
-                                                ? "specialized renderer required"
-                                                : "rigid mesh available");
-            ImGui::BulletText(
-                "Hook limb %u | %s | %s | joint (%d, %d, %d)",
-                static_cast<unsigned>(limb.hookLimbIndex),
-                GetCharacterAssetLimbKindName(limb.kind), meshStatus,
-                static_cast<int>(limb.jointX), static_cast<int>(limb.jointY),
-                static_cast<int>(limb.jointZ));
-            ImGui::TextDisabled("Limb resource: %s", limb.resourcePath.c_str());
-            if (!limb.primaryDisplayListPath.empty()) {
-                ImGui::TextDisabled("Mesh: %s", limb.primaryDisplayListPath.c_str());
+        const CharacterAssetStaticMesh& selectedStaticMesh =
+            scan.staticMeshes[static_cast<std::size_t>(selectedStaticMeshIndex)];
+        if (ImGui::BeginCombo("Static mesh##O4TStaticMesh",
+                              selectedStaticMesh.displayName.c_str())) {
+            for (int index = 0; index < static_cast<int>(scan.staticMeshes.size()); ++index) {
+                const bool selected = selectedStaticMeshIndex == index;
+                const std::string label =
+                    scan.staticMeshes[static_cast<std::size_t>(index)].displayName + "##O4TStaticMesh" +
+                    std::to_string(index);
+                if (ImGui::Selectable(label.c_str(), selected)) {
+                    selectedStaticMeshIndex = index;
+                }
+                if (selected) {
+                    ImGui::SetItemDefaultFocus();
+                }
             }
-            if (!limb.secondaryDisplayListPath.empty()) {
-                ImGui::TextDisabled("Secondary mesh: %s", limb.secondaryDisplayListPath.c_str());
-            }
+            ImGui::EndCombo();
         }
-    }
-    ImGui::EndChild();
 
-    ImGui::TextWrapped(
-        "Standard and LOD display-list limbs are current rigid donor candidates. Curve and skinned limbs are listed separately "
-        "because their deformation/hierarchy needs a dedicated adapter. Bounds and attachment transforms still require "
-        "calibration before any donor mesh can be applied safely.");
+        const CharacterAssetStaticMesh& mesh =
+            scan.staticMeshes[static_cast<std::size_t>(selectedStaticMeshIndex)];
+        ImGui::Text("Object folder: %s", mesh.objectFolder.c_str());
+        ImGui::Text("Display-list commands: %zu", mesh.instructionCount);
+        ImGui::Text("Custom asset: %s", mesh.isCustomAsset ? "yes" : "no");
+        ImGui::TextWrapped("Resource: %s", mesh.resourcePath.c_str());
+        ImGui::TextWrapped(
+            "Static display lists do not carry a character rig. They can be considered for rigid accessories or "
+            "armor fragments only after their geometry bounds, orientation and attachment point are calibrated.");
+    }
 }
 
 void DrawOcarina4TimeMenu(WidgetInfo&) {
