@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.16)
+project(ocarina_4_time_core VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+add_library(ocarina_4_time_core
+    src/SplitScreen.cpp
+    src/PartyInteraction.cpp
+)
+target_include_directories(ocarina_4_time_core PUBLIC include)
+
+if(MSVC)
+    target_compile_options(ocarina_4_time_core PRIVATE /W4 /permissive-)
+else()
+    target_compile_options(ocarina_4_time_core PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+option(PARTY_BUILD_TESTS "Build standalone core tests" ON)
+if(PARTY_BUILD_TESTS)
+    enable_testing()
+    add_executable(party_core_tests tests/party_core_tests.cpp)
+    target_link_libraries(party_core_tests PRIVATE ocarina_4_time_core)
+    add_test(NAME party_core_tests COMMAND party_core_tests)
+endif()
