@@ -89,7 +89,7 @@ Esse subdiretório anexa o núcleo e os adaptadores ao target `soh` sem precisar
 - O single-player original deve permanecer inalterado quando a sessão local estiver desligada.
 - Cada jogador recebe entrada, estado, câmera e viewport próprios.
 - Ações globais de campanha têm um único proprietário ativo para evitar execução duplicada.
-- O PvP é opcional; agarrar/arremessar não causa dano nem altera vida. Na integração experimental atual, o Link original (jogador 0) pode carregar jogadores secundários, mas não pode ser carregado; os jogadores secundários podem carregar uns aos outros.
+- O PvP é opcional; agarrar/arremessar não causa dano nem altera vida. No modo local, o Link original (jogador 0) e os jogadores secundários podem carregar e arremessar uns aos outros. A integração experimental ainda precisa de build e teste in-game.
 - Nenhuma ROM, arquivo extraído ou asset protegido será incluído neste repositório.
 
 ## Referências
