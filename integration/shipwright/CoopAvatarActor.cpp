@@ -1,0 +1,230 @@
+#include "CoopAvatarActor.hpp"
+
+#include "party/ShipwrightMovementAdapter.hpp"
+#include "soh/ActorDB.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+
+extern "C" {
+#include "macros.h"
+#include "variables.h"
+#include "functions.h"
+
+void Player_UseItem(PlayState* play, Player* player, s32 item);
+void Player_Draw(Actor* actor, PlayState* play);
+}
+
+namespace Ocarina4Time {
+namespace {
+
+constexpr float kPi = 3.14159265358979323846F;
+constexpr float kSpawnRadius = 70.0F;
+constexpr float kAccelerationPerFrame = 0.65F;
+constexpr std::uint8_t kFirstSecondaryPlayer = 1U;
+
+int sCoopAvatarActorId = -1;
+std::array<party::PlayerFrameInput, party::kMaxLocalPlayers> sInputs{};
+std::array<float, party::kMaxLocalPlayers> sCameraYaw{};
+std::array<bool, party::kMaxLocalPlayers> sInputReady{};
+
+void CoopAvatarActor_Init(Actor* actor, PlayState* play);
+void CoopAvatarActor_Destroy(Actor* actor, PlayState* play);
+void CoopAvatarActor_Update(Actor* actor, PlayState* play);
+void CoopAvatarActor_Draw(Actor* actor, PlayState* play);
+
+float Approach(float current, float target, float maximumDelta) {
+    const float difference = target - current;
+    return current + std::clamp(difference, -maximumDelta, maximumDelta);
+}
+
+std::uint8_t GetPlayerId(const Actor* actor) {
+    if (actor == nullptr || actor->params < 0 ||
+        actor->params >= static_cast<s16>(party::kMaxLocalPlayers)) {
+        return 0xFFU;
+    }
+    return static_cast<std::uint8_t>(actor->params);
+}
+
+Actor* FindAvatar(PlayState* play, std::uint8_t playerId) {
+    if (play == nullptr || sCoopAvatarActorId < 0) {
+        return nullptr;
+    }
+
+    Actor* actor = play->actorCtx.actorLists[ACTORCAT_NPC].head;
+    while (actor != nullptr) {
+        if (actor->id == sCoopAvatarActorId && GetPlayerId(actor) == playerId) {
+            return actor;
+        }
+        actor = actor->next;
+    }
+    return nullptr;
+}
+
+bool RegisterAvatarActor() {
+    if (sCoopAvatarActorId >= 0) {
+        return true;
+    }
+    if (ActorDB::Instance == nullptr) {
+        return false;
+    }
+
+    ActorDBInit entry = {
+        "Ocarina4Time_CoopAvatar",
+        "Locally controlled cooperative player avatar",
+        -1,
+        ACTORCAT_NPC,
+        ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED,
+        OBJECT_GAMEPLAY_KEEP,
+        sizeof(Player),
+        (ActorFunc)CoopAvatarActor_Init,
+        (ActorFunc)CoopAvatarActor_Destroy,
+        (ActorFunc)CoopAvatarActor_Update,
+        (ActorFunc)CoopAvatarActor_Draw,
+        nullptr,
+    };
+
+    sCoopAvatarActorId = ActorDB::Instance->AddEntry(entry).entry.id;
+    return sCoopAvatarActorId >= 0;
+}
+
+void CoopAvatarActor_Init(Actor* actor, PlayState* play) {
+    Player* player = reinterpret_cast<Player*>(actor);
+
+    actor->room = -1;
+    player->itemAction = -1;
+    player->heldItemAction = -1;
+    player->heldItemId = ITEM_NONE;
+
+    // Reuse the restricted model setup used by Anchor's DummyPlayer.
+    // Never invoke Player_Init or Player_Update for this secondary actor.
+    Player_UseItem(play, player, ITEM_NONE);
+    Player_SetModelGroup(player, Player_ActionToModelGroup(player, player->heldItemAction));
+    play->playerInit(player, play, gPlayerSkelHeaders[gSaveContext.linkAge]);
+
+    Effect_Delete(play, player->meleeWeaponEffectIndex);
+    player->meleeWeaponEffectIndex = TOTAL_EFFECT_COUNT;
+    play->func_11D54(player, play);
+
+    actor->gravity = -1.0F;
+    actor->minVelocityY = -20.0F;
+    actor->speedXZ = 0.0F;
+}
+
+void CoopAvatarActor_Destroy(Actor* actor, PlayState* play) {
+    (void)play;
+    const std::uint8_t playerId = GetPlayerId(actor);
+    if (playerId < party::kMaxLocalPlayers) {
+        sInputReady[playerId] = false;
+        sInputs[playerId] = {};
+    }
+}
+
+void CoopAvatarActor_Update(Actor* actor, PlayState* play) {
+    Player* player = reinterpret_cast<Player*>(actor);
+    const std::uint8_t playerId = GetPlayerId(actor);
+    if (playerId < kFirstSecondaryPlayer || playerId >= party::kMaxLocalPlayers) {
+        Actor_Kill(actor);
+        return;
+    }
+
+    party::PlayerFrameInput input{};
+    if (sInputReady[playerId]) {
+        input = sInputs[playerId];
+    }
+
+    const auto command = party::BuildShipwrightMovementCommand(input, sCameraYaw[playerId]);
+    actor->speedXZ = Approach(actor->speedXZ, command.speedXZ, kAccelerationPerFrame);
+
+    if (command.hasDirection) {
+        const float angle = command.yawRadians * (32768.0F / kPi);
+        actor->world.rot.y = static_cast<s16>(std::lround(angle));
+        actor->shape.rot.y = actor->world.rot.y;
+    }
+
+    // Shipwright owns gravity and scene collision.
+    Actor_MoveXZGravity(actor);
+    Actor_UpdateBgCheckInfo(play, actor, 26.0F, 6.0F, 100.0F, 7);
+    SkelAnime_Update(&player->skelAnime);
+}
+
+void CoopAvatarActor_Draw(Actor* actor, PlayState* play) {
+    Player_Draw(actor, play);
+}
+
+void SpawnAvatar(PlayState* play, Player* mainPlayer, std::uint8_t playerId) {
+    const float mainYaw = static_cast<float>(mainPlayer->actor.shape.rot.y) * (kPi / 32768.0F);
+    const float ringAngle =
+        mainYaw + static_cast<float>(playerId - kFirstSecondaryPlayer) * (2.0F * kPi / 3.0F);
+    const float x = mainPlayer->actor.world.pos.x + std::sin(ringAngle) * kSpawnRadius;
+    const float y = mainPlayer->actor.world.pos.y;
+    const float z = mainPlayer->actor.world.pos.z + std::cos(ringAngle) * kSpawnRadius;
+
+    Actor_Spawn(&play->actorCtx, play, static_cast<s16>(sCoopAvatarActorId),
+                x, y, z, 0, mainPlayer->actor.shape.rot.y, 0, static_cast<s16>(playerId));
+}
+
+void PublishActorState(party::PlayerContext& context, const Actor* actor) {
+    const float yaw = static_cast<float>(actor->world.rot.y) * (kPi / 32768.0F);
+    context.actorToken = reinterpret_cast<std::uintptr_t>(actor);
+    context.player.position = {actor->world.pos.x, actor->world.pos.y, actor->world.pos.z};
+    context.player.velocity = {
+        std::sin(yaw) * actor->speedXZ,
+        actor->velocity.y,
+        std::cos(yaw) * actor->speedXZ,
+    };
+    context.player.facingX = std::sin(yaw);
+    context.player.facingZ = std::cos(yaw);
+}
+
+} // namespace
+
+void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime) {
+    if (play == nullptr) {
+        return;
+    }
+
+    Player* mainPlayer = GET_PLAYER(play);
+    auto& contexts = runtime.GetContexts();
+
+    for (std::uint8_t playerId = kFirstSecondaryPlayer;
+         playerId < party::kMaxLocalPlayers; ++playerId) {
+        party::PlayerContext* context = contexts.Get(playerId);
+        Actor* actor = FindAvatar(play, playerId);
+
+        if (context == nullptr || mainPlayer == nullptr) {
+            sInputReady[playerId] = false;
+            sInputs[playerId] = {};
+            if (actor != nullptr && actor->update != nullptr) {
+                Actor_Kill(actor);
+            }
+            continue;
+        }
+
+        if (!RegisterAvatarActor()) {
+            sInputReady[playerId] = false;
+            continue;
+        }
+
+        if (actor == nullptr) {
+            SpawnAvatar(play, mainPlayer, playerId);
+            actor = FindAvatar(play, playerId);
+        }
+
+        if (actor == nullptr || actor->update == nullptr) {
+            sInputReady[playerId] = false;
+            continue;
+        }
+
+        sInputs[playerId] = context->input;
+        sCameraYaw[playerId] = context->camera.yaw;
+        sInputReady[playerId] = true;
+
+        PublishActorState(*context, actor);
+        contexts.BindActor(playerId, reinterpret_cast<std::uintptr_t>(actor));
+    }
+}
+
+} // namespace Ocarina4Time

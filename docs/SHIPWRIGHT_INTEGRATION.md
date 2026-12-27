@@ -75,3 +75,14 @@ Para o desenho, soh/soh/Network/Anchor/DummyPlayer.cpp comprova que o Shipwright
 A regra de segurança da integração fica explícita: o ator cooperativo adicional não deve pertencer a ACTORCAT_PLAYER e não deve executar PlayerCall_Update/Player_Update. GET_PLAYER(play) continua apontando para o Link principal. O primeiro marco será locomoção com colisão de cenário, sem inventário, itens ou ações globais.
 
 Este avanço é uma confirmação de arquitetura e documentação. Nenhum ator novo foi adicionado ao executável Shipwright, e o fork completo ainda não foi compilado.
+
+
+## Primeiro código do ator cooperativo (0.10.0)
+
+O repositório agora contém `integration/shipwright/CoopAvatarActor.hpp` e `CoopAvatarActor.cpp`. A camada registra dinamicamente um ator via `ActorDBInit`, na categoria `ACTORCAT_NPC`, com armazenamento `sizeof(Player)` e callbacks próprios. O ator usa a inicialização de modelo observada no Anchor DummyPlayer, mas não executa `Player_Update` nem substitui `GET_PLAYER(play)`.
+
+O movimento foi separado em `party::BuildShipwrightMovementCommand`, que mapeia stick relativo à câmera para velocidade e yaw. O callback usa aceleração limitada e deixa gravidade/colisão com `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`.
+
+O arquivo de integração ainda precisa ser incluído no target C++ do fork Shipwright. `CoopAvatarActor_Sync(play, partyRuntime)` deve ser chamado na thread do jogo depois de `PartyRuntime::Tick()`. Ainda não há ligação automática ao loop do upstream; nem o fork foi compilado nem o ator foi validado em jogo.
+
+O ator inicial representa somente um avatar auxiliar. Inventário, itens, combate, câmeras reais, viewports, tela dividida e PvP no engine continuam pendentes.

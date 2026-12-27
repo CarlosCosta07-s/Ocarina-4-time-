@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(ocarina_4_time_core VERSION 0.9.0 LANGUAGES CXX)
+project(ocarina_4_time_core VERSION 0.10.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,6 +14,7 @@ add_library(ocarina_4_time_core
     src/PlayerContext.cpp
     src/PartyRuntime.cpp
     src/PlayerMovement.cpp
+    src/ShipwrightMovementAdapter.cpp
 )
 target_include_directories(ocarina_4_time_core PUBLIC include)
 
@@ -45,6 +46,9 @@ if(PARTY_BUILD_TESTS)
     add_executable(player_movement_tests tests/player_movement_tests.cpp)
     target_link_libraries(player_movement_tests PRIVATE ocarina_4_time_core)
 
+    add_executable(shipwright_movement_adapter_tests tests/shipwright_movement_adapter_tests.cpp)
+    target_link_libraries(shipwright_movement_adapter_tests PRIVATE ocarina_4_time_core)
+
     if(MSVC)
         target_compile_options(party_core_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
         target_compile_options(input_bridge_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
@@ -52,6 +56,7 @@ if(PARTY_BUILD_TESTS)
         target_compile_options(shipwright_input_adapter_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
         target_compile_options(party_runtime_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
         target_compile_options(player_movement_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
+        target_compile_options(shipwright_movement_adapter_tests PRIVATE /W4 /WX /permissive- /UNDEBUG)
     else()
         target_compile_options(party_core_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
         target_compile_options(input_bridge_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
@@ -59,6 +64,7 @@ if(PARTY_BUILD_TESTS)
         target_compile_options(shipwright_input_adapter_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
         target_compile_options(party_runtime_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
         target_compile_options(player_movement_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
+        target_compile_options(shipwright_movement_adapter_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
     endif()
 
     add_test(NAME party_core_tests COMMAND party_core_tests)
@@ -67,4 +73,5 @@ if(PARTY_BUILD_TESTS)
     add_test(NAME shipwright_input_adapter_tests COMMAND shipwright_input_adapter_tests)
     add_test(NAME party_runtime_tests COMMAND party_runtime_tests)
     add_test(NAME player_movement_tests COMMAND player_movement_tests)
+    add_test(NAME shipwright_movement_adapter_tests COMMAND shipwright_movement_adapter_tests)
 endif()

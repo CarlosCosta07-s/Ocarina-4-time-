@@ -2,7 +2,7 @@
 
 Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
 
-> Estado atual: núcleo experimental 0.9.0. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. A investigação do upstream confirmou um caminho de registro de ator independente pelo ActorDB, documentado em docs/COOP_AVATAR_ACTOR.md. Esse caminho ainda não foi integrado nem compilado no fork; o projeto não é um mod carregável.
+> Estado atual: núcleo experimental 0.10.0. Esta versão acrescenta um simulador de locomoção individual para prototipagem e testes, além de seleção entre tela única compartilhada e tela dividida. Foi adicionado um adaptador de movimento que converte o input de cada jogador em velocidade e orientação para a física nativa do Shipwright, além de um primeiro ator auxiliar baseado no caminho visual do Anchor DummyPlayer. O código de integração está em integration/shipwright e ainda precisa ser incluído e compilado dentro de um fork Shipwright; o projeto não é um mod carregável.
 
 ## Recursos do núcleo independente
 
@@ -20,6 +20,7 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 - Um proprietário ativo para ações globais da campanha: pausa, diálogo, cutscene, transição de sala e salvamento.
 - Câmeras independentes atualizadas a partir da entrada de cada jogador e convertidas para posição/alvo em espaço de mundo.
 - Simulador independente de movimento local, com direção relativa à câmera, aceleração/desaceleração e estados de carregamento/arremesso respeitados.
+- Adaptador de movimento para Shipwright: converte stick/câmera em velocidade e yaw para `Actor_MoveXZGravity`; colisão e gravidade continuam pertencendo ao engine.
 - Agarrar, carregar e arremessar sem dano no núcleo de festa.
 
 ## Estado da integração com o jogo
@@ -40,8 +41,10 @@ Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que at
 | Poses independentes de câmera | Implementadas e testadas no núcleo |
 | Viewports 1–4 | Implementados e testados no núcleo |
 | Chamada de PartyRuntime no update do fork Shipwright | Pendente |
-| Registro de um ator cooperativo independente pelo ActorDB | Caminho de API confirmado no upstream e documentado; implementação pendente | 
-| Criar/atualizar atores reais adicionais de Link | Pendente |
+| Registro de um ator cooperativo independente pelo ActorDB | Implementado no código de integração, ainda sem build do fork | 
+| Ator auxiliar com armazenamento/modelo de Player e callbacks próprios | Código de integração experimental adicionado; não compilado no fork |
+| Movimento do ator auxiliar pela física/colisão do cenário | Callback implementado com `Actor_MoveXZGravity` e `Actor_UpdateBgCheckInfo`; não testado no jogo |
+| Criar/atualizar jogadores adicionais com gameplay completo | Pendente |
 | Aplicar câmera real ao objeto Camera do Shipwright | Pendente |
 | Compor viewports no renderizador | Pendente |
 | Colisão e física integradas | Pendente |
@@ -56,11 +59,11 @@ Requisitos: CMake 3.16+ e compilador C++17.
     cmake --build build --config Release
     ctest --test-dir build --output-on-failure
 
-Os seis executáveis de teste mantêm as asserções ativas também em Release.
+Os sete executáveis de teste mantêm as asserções ativas também em Release.
 
 ## Limite da integração
 
-O núcleo agora organiza dados para um personagem por jogador, mas não cria cópias reais do Link. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token de ator é apenas uma identidade opaca; não é dereferenciado nem possui o ator. O simulador de movimento 0.9.0 também é apenas uma base de teste e não substitui a física/colisão do jogo.
+O núcleo organiza dados para um personagem por jogador; o código de integração experimental agora contém o primeiro ator auxiliar com armazenamento visual de Player e callbacks próprios. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token de ator é apenas uma identidade opaca; não é dereferenciado nem possui o ator. O simulador de movimento 0.9.0 também é apenas uma base de teste e não substitui a física/colisão do jogo.
 
 Consulte docs/INPUT_PIPELINE.md, docs/PARTY_RUNTIME.md, docs/DISPLAY_MODES.md, docs/PLAYER_CONTEXTS.md, docs/PLAYER_MOVEMENT.md, docs/UPSTREAM_ARCHITECTURE.md, docs/COOP_AVATAR_ACTOR.md e docs/SHIPWRIGHT_INTEGRATION.md.
 
