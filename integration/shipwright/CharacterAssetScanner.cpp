@@ -166,9 +166,16 @@ bool TryReadSkeleton(const std::string& path, CharacterAssetSkeleton& output) {
     }
 
     auto* skeleton = static_cast<SOH::Skeleton*>(resource.get());
-    if (skeleton->limbTable.empty() ||
-        skeleton->limbTable.size() > kMaximumLimbsPerSkeleton ||
-        skeleton->limbTable.size() > skeleton->limbCount) {
+    if (skeleton->limbTable.empty() || skeleton->limbCount <= 0) {
+        return false;
+    }
+
+    const std::size_t availableLimbCount = std::min({
+        skeleton->limbTable.size(),
+        static_cast<std::size_t>(skeleton->limbCount),
+        kMaximumLimbsPerSkeleton,
+    });
+    if (availableLimbCount == 0U) {
         return false;
     }
 
@@ -176,11 +183,10 @@ bool TryReadSkeleton(const std::string& path, CharacterAssetSkeleton& output) {
     candidate.resourcePath = path;
     candidate.displayName = MakeDisplayName(path);
     candidate.skeletonKind = ConvertSkeletonKind(skeleton->type);
-    candidate.limbCount = static_cast<std::uint16_t>(
-        std::min<std::size_t>(skeleton->limbTable.size(), kMaximumLimbsPerSkeleton));
+    candidate.limbCount = static_cast<std::uint16_t>(availableLimbCount);
 
     candidate.limbs.reserve(candidate.limbCount);
-    for (std::size_t limbIndex = 0U; limbIndex < skeleton->limbTable.size(); ++limbIndex) {
+    for (std::size_t limbIndex = 0U; limbIndex < availableLimbCount; ++limbIndex) {
         const std::string& limbPath = skeleton->limbTable[limbIndex];
         std::shared_ptr<Ship::IResource> limbResource =
             ResourceMgr_GetResourceByNameHandlingMQ(limbPath.c_str());
