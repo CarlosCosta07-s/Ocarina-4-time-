@@ -25,6 +25,8 @@ struct PlayerContext {
     bool remote = false;
     std::uint16_t remoteSceneId = 0;
     std::int16_t remoteRoomId = -1;
+    bool hasRemoteVisual = false;
+    RemotePlayerVisualState remoteVisual{};
     std::uint8_t playerId = 0;
     std::uint8_t controllerPort = 0;
     std::uintptr_t actorToken = 0;
