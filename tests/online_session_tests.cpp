@@ -92,9 +92,23 @@ int main() {
     first.visual.heldItemAction = -1;
     first.visual.modelGroup = 0x10U; // PLAYER_MODELGROUP_MAX sentinel
     assert(session.ApplyRemoteSnapshot(first, 2100U) == OnlineSessionResult::InvalidSnapshot);
-    first.visual.modelGroup = 4U;
+    // The final in-range values from the upstream enums remain accepted.
+    first.visual.currentBoots = 5U;
+    first.visual.currentShield = 3U;
+    first.visual.currentTunic = 2U;
+    first.visual.itemAction = 0x42;
+    first.visual.heldItemAction = 0x42;
+    first.visual.modelGroup = 0x0FU;
     first.sequence = 6U;
     assert(session.ApplyRemoteSnapshot(first, 2200U) == OnlineSessionResult::Success);
+    remote = session.GetRemotePlayer(1U);
+    assert(remote != nullptr);
+    assert(remote->visual.currentBoots == 5U);
+    assert(remote->visual.currentShield == 3U);
+    assert(remote->visual.currentTunic == 2U);
+    assert(remote->visual.itemAction == 0x42);
+    assert(remote->visual.heldItemAction == 0x42);
+    assert(remote->visual.modelGroup == 0x0FU);
 
     assert(session.ExpireRemotePlayers(7199U) == 0U);
     assert(session.ExpireRemotePlayers(7200U) == (1U << 1U));
