@@ -22,8 +22,8 @@ party::CharacterPartDefinition MakeHeadPart(std::uint16_t id = 101U) {
     mesh.sourceBounds.maximum = {20.0F, 30.0F, 18.0F};
     mesh.targetBounds.minimum = {-15.0F, -22.0F, -14.0F};
     mesh.targetBounds.maximum = {15.0F, 22.0F, 14.0F};
-    mesh.sourceAnchor = {10.0F, 4.0F, 0.0F};
-    mesh.targetAnchor = {0.0F, 10.0F, 0.0F};
+    mesh.sourceAnchor = {0.0F, 0.0F, 0.0F};
+    mesh.targetAnchor = {0.0F, 0.0F, 0.0F};
     mesh.rotationOffsetRadians = {0.0F, 0.0F, 0.0F};
     definition.meshes.push_back(mesh);
     return definition;
@@ -57,19 +57,21 @@ int main() {
     assert(assembly.meshes[0].targetAttachment == CharacterAttachmentPoint::Head);
     assert(assembly.meshes[0].sourceSkeletonPath == MakeHeadPart().sourceSkeletonPath);
     assert(std::fabs(assembly.meshes[0].fit.scale.x - (44.0F / 60.0F)) < 0.0001F);
-    assert(std::fabs(assembly.meshes[0].fit.translation.x + 10.0F * (44.0F / 60.0F)) < 0.0001F);
-    assert(std::fabs(assembly.meshes[0].fit.translation.y -
-                     (10.0F - 4.0F * (44.0F / 60.0F))) < 0.0001F);
+    assert(std::fabs(assembly.meshes[0].fit.translation.x) < 0.0001F);
+    assert(std::fabs(assembly.meshes[0].fit.translation.y) < 0.0001F);
     assert(std::fabs(assembly.meshes[0].fit.rotationRadians.y) < 0.0001F);
 
     CharacterFitTransform fit{};
     CharacterPartMeshFragment rotatedFragment = MakeHeadPart().meshes[0];
+    rotatedFragment.sourceAnchor = {10.0F, 4.0F, 0.0F};
+    rotatedFragment.targetAnchor = {0.0F, 10.0F, 0.0F};
     rotatedFragment.rotationOffsetRadians.y = 1.57079632679F;
     assert(ComputeCharacterFitTransform(rotatedFragment, fit));
-    assert(std::fabs(fit.scale.x - 0.7F) < 0.0001F);
+    const float expectedRotatedScale = 12.0F / 26.0F;
+    assert(std::fabs(fit.scale.x - expectedRotatedScale) < 0.0001F);
     assert(std::fabs(fit.translation.x) < 0.0001F);
-    assert(std::fabs(fit.translation.y - 7.2F) < 0.0001F);
-    assert(std::fabs(fit.translation.z - 7.0F) < 0.0001F);
+    assert(std::fabs(fit.translation.y - (10.0F - 4.0F * expectedRotatedScale)) < 0.0001F);
+    assert(std::fabs(fit.translation.z - 10.0F * expectedRotatedScale) < 0.0001F);
 
     CharacterAppearance invalidSlot = appearance;
     invalidSlot.partIds[static_cast<std::size_t>(CharacterPartSlot::Torso)] = 101U;
