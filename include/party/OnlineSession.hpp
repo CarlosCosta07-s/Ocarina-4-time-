@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace party {
 
@@ -60,6 +61,17 @@ struct RemotePlayer {
     PlayerState player{};
     RemotePlayerVisualState visual{};
 };
+
+// Deterministic room selection shared by all clients. The lowest four Anchor
+// client IDs form the active roster; clients outside it remain relay-connected
+// but do not take part in the game session.
+struct OnlineRosterSelection {
+    bool localPlayerAdmitted = false;
+    std::vector<std::uint32_t> remotePeerIds{};
+};
+
+OnlineRosterSelection SelectOnlineRoster(const std::vector<std::uint32_t>& peerIds,
+                                         std::uint32_t localPeerId);
 
 enum class OnlineSessionResult : std::uint8_t {
     Success,
