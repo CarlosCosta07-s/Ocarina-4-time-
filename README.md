@@ -2,37 +2,36 @@
 
 Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
 
-> Estado atual: núcleo experimental 0.4.0. Esta versão acrescenta entrada e saída automática de participantes: cada controle conectado pode entrar ao pressionar Start; jogadores são removidos quando o controle desconecta. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
+> Estado atual: núcleo experimental 0.5.0. Esta versão acrescenta contextos separados por jogador, vínculo opaco com atores, posse de ações globais da campanha e geração de poses de câmera em espaço de mundo. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
 
-## Recursos no núcleo independente
+## Recursos do núcleo independente
 
 - Viewports para 1–4 jogadores, com layouts horizontal e vertical para dois jogadores.
-- Quatro slots locais com atribuição exclusiva das portas de controle.
-- Entrada automática em sessão ao pressionar Start e saída ao desconectar o controle.
-- Consumo do Start na entrada para não abrir o menu de pausa junto com a ação de entrar.
-- Amostragem independente dos pads por porta e detecção de botões recém-pressionados.
-- Movimento, câmera e ações separadas por jogador, com dead zones radiais.
-- Mapeamentos lógicos configuráveis para interagir, atacar, mirar, itens, agarrar e arremessar.
-- Câmeras independentes no núcleo, com acompanhamento suave e recentralização opcional.
-- Interação de festa sem dano: agarrar, carregar e arremessar.
+- Quatro slots locais, entrada por Start e saída por desconexão.
+- Amostragem de quatro portas compatíveis com OSContPad e entradas individuais para cada jogador.
+- Contextos persistentes por slot com input, estado de jogador, câmera, viewport e token de ator independente.
+- Proteção contra vincular o mesmo token de ator a dois jogadores.
+- Um proprietário ativo para ações globais da campanha: pausa, diálogo, cutscene, transição de sala e salvamento.
+- Câmeras independentes atualizadas a partir da entrada de cada jogador e convertidas para posição/alvo em espaço de mundo.
+- Agarrar, carregar e arremessar sem dano no núcleo de festa.
 
 ## Estado da integração com o jogo
 
 | Componente | Estado |
 |---|---|
-| Slots e atribuição de portas 0–3 | Implementado e testado |
-| Entrar com Start / sair ao desconectar | Implementado e testado no núcleo |
-| Amostragem de OSContPad compatível com quatro portas | Implementada e testada com estrutura compatível |
-| Detecção de botões pressionados por borda | Implementada e testada |
-| Entrada de gameplay independente por slot | Implementada e testada no núcleo |
-| Núcleo de câmera e tela dividida | Implementado e testado no núcleo |
-| Agarrar/carregar/arremessar | Núcleo implementado; física real pendente |
-| Chamar a ponte dentro do loop Shipwright | Pendente |
-| Criar instâncias adicionais de Link | Pendente |
-| Câmeras e composição split-screen no renderer | Pendente |
-| Menu visual de lobby e configuração dentro do jogo | Pendente |
-| Campanha cooperativa | Pendente |
-| Build integrada e teste dentro do jogo | Pendente |
+| Slots e lobby de quatro controles | Implementado e testado no núcleo |
+| Entrada individual por porta | Implementada e testada |
+| Contextos independentes por jogador | Implementados e testados no núcleo |
+| Vínculo e separação de tokens de ator | Implementados e testados |
+| Proprietário de ações globais | Implementado e testado no núcleo |
+| Poses independentes de câmera | Implementadas e testadas no núcleo |
+| Viewports 1–4 | Implementados e testados no núcleo |
+| Criar/atualizar atores reais adicionais de Link | Pendente |
+| Aplicar câmera real ao objeto Camera do Shipwright | Pendente |
+| Compor viewports no renderizador | Pendente |
+| Colisão e física integradas | Pendente |
+| Campanha cooperativa completa | Pendente |
+| Build integrada e teste no jogo | Pendente |
 
 ## Compilar e testar
 
@@ -42,21 +41,20 @@ Requisitos: CMake 3.16+ e compilador C++17.
     cmake --build build --config Release
     ctest --test-dir build --output-on-failure
 
-Os testes mantêm as asserções ativas também em Release.
+Os três executáveis de teste mantêm as asserções ativas também em Release.
 
-## Integração com Shipwright
+## Limite da integração
 
-A camada de controles do upstream oferece quatro portas e expõe os pads atuais via `LUS::ControlDeck::GetPads()`. A ponte amostra as portas e produz eventos de sessão/entrada por jogador. Ainda será necessário integrar esses dados ao loop de gameplay, que continua com várias rotinas centralizadas no jogador principal.
+O núcleo agora organiza dados para um personagem por jogador, mas não cria cópias reais do Link. O Shipwright tem muitas rotinas que leem o jogador principal via GET_PLAYER(play), além de callbacks de jogador e estado global de save. A integração precisa migrar essas rotinas com cuidado antes de permitir gameplay independente. O token do ator é apenas uma identidade opaca; não é dereferenciado nem possui o ator.
 
-Consulte [docs/INPUT_PIPELINE.md](docs/INPUT_PIPELINE.md), [docs/UPSTREAM_ARCHITECTURE.md](docs/UPSTREAM_ARCHITECTURE.md) e [docs/SHIPWRIGHT_INTEGRATION.md](docs/SHIPWRIGHT_INTEGRATION.md).
+Consulte docs/PLAYER_CONTEXTS.md, docs/UPSTREAM_ARCHITECTURE.md e docs/SHIPWRIGHT_INTEGRATION.md.
 
 ## Regras
 
-- O single-player original deve permanecer inalterado com a sessão local desligada.
-- Cada jogador terá entrada, estado, câmera e HUD próprios.
-- PvP é opcional e não bloqueia a campanha.
-- Agarrar/arremessar é uma brincadeira de movimento sem dano ou perda de vida.
-- Eventos globais da campanha não podem executar várias vezes por frame.
+- O single-player original deve permanecer inalterado quando a sessão local estiver desligada.
+- Cada jogador recebe entrada, estado, câmera e viewport próprios.
+- Ações globais de campanha têm um único proprietário ativo para evitar execução duplicada.
+- O PvP é opcional; agarrar/arremessar não causa dano nem altera vida.
 - Nenhuma ROM, arquivo extraído ou asset protegido será incluído neste repositório.
 
 ## Referências
