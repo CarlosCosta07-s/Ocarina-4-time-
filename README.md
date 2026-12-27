@@ -1,57 +1,58 @@
 # Ocarina 4 Time
 
-Mod de multiplayer local para **Ship of Harkinian**, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
+Mod de multiplayer local para Ship of Harkinian, com objetivo de permitir que até quatro pessoas joguem na mesma máquina, em tela dividida, tanto em sessões livres/PvP quanto na campanha.
 
-> **Estado atual: núcleo experimental 0.1.0.** Este repositório começou apenas com a descrição do projeto. A primeira implementação adiciona um núcleo C++ independente, testes automatizados e documentação de integração. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
+> Estado atual: núcleo experimental 0.2.0. Esta versão adiciona gerenciamento de sessão para quatro portas de controle e estado independente de câmera por jogador ao protótipo C++17. Ainda não é um mod carregável nem um executável modificado do Ship of Harkinian.
 
-## Objetivos
+## Recursos no núcleo independente
 
-- Até quatro jogadores locais, cada um com seu próprio controle.
-- Tela dividida dinâmica: tela inteira para um jogador, duas metades para dois, layout assimétrico para três e grade 2×2 para quatro.
-- Modo festa/PvP com regras configuráveis e interações cômicas: agarrar, carregar e arremessar outro jogador.
-- Campanha cooperativa, preservando o progresso e os eventos da história.
-- Perfil de controles moderno com dois analógicos, câmera livre, recenter, mira/targeting e atalhos configuráveis.
-- Perfil clássico opcional, sem alterar os controles originais quando o modo multiplayer estiver desligado.
+- Cálculo de viewports para 1, 2, 3 e 4 jogadores, incluindo layouts lado a lado e empilhado para dois jogadores.
+- Gerenciamento de slots locais: entrada, saída, atribuição exclusiva das quatro portas de controle e consulta de jogador por porta.
+- Normalização radial dos analógicos com dead zone configurável e proteção contra valores inválidos.
+- Estado de câmera independente por jogador, com movimento pelo analógico direito, suavização de acompanhamento, limites de inclinação e recentralização.
+- Interação de festa sem dano: agarrar, carregar, arremessar e simulação simplificada de aterrissagem.
+- Testes automatizados em C++17.
 
-## O que já existe neste repositório
+## Estado da integração com o jogo
 
 | Componente | Estado |
 |---|---|
-| Cálculo de viewports para 1–4 jogadores | Implementado e testado |
-| Núcleo de agarrar/carregar/arremessar | Implementado e testado, sem dano |
-| Simulação básica de trajetória e gravidade | Implementada no núcleo isolado |
-| Proposta de controles modernos e clássicos | Documentada |
-| Integração com atores, câmeras e renderizador do Shipwright | Pendente |
-| Entrada de quatro controles no jogo | Pendente |
+| Cálculo de viewports 1–4 | Implementado e testado |
+| Slots locais e atribuição de portas 0–3 | Implementado e testado no núcleo |
+| Dead zone e estado de câmera independente | Implementado e testado no núcleo |
+| Agarrar/carregar/arremessar | Núcleo implementado e testado; física real pendente |
+| Leitura de controles independentes no loop de jogo | Pendente |
+| Instâncias jogáveis adicionais de Link | Pendente |
+| Câmeras reais e renderização com scissor/viewport | Pendente |
+| Menu de sessão e remapeamento no jogo | Pendente |
 | Campanha cooperativa completa | Pendente |
-| Build executável e teste dentro do jogo | Pendente |
+| Build integrada e teste dentro do jogo | Pendente |
 
-## Compilar os testes do núcleo
+## Compilar os testes
 
 Requisitos: CMake 3.16+ e compilador C++17.
 
-```sh
-cmake -S . -B build -DPARTY_BUILD_TESTS=ON
-cmake --build build --config Release
-ctest --test-dir build --output-on-failure
-```
+    cmake -S . -B build -DPARTY_BUILD_TESTS=ON
+    cmake --build build --config Release
+    ctest --test-dir build --output-on-failure
 
-## Integração com Ship of Harkinian
+## Próxima integração no Shipwright
 
-Um pacote de assets na pasta `mods` não é suficiente para criar novos jogadores, processar entradas separadas ou renderizar quatro câmeras. O modo local exige integração de código C++ e uma compilação própria do Shipwright.
+A API de controles do upstream oferece quatro portas lógicas. Isso resolve a origem dos comandos, mas não cria quatro jogadores: o jogo ainda contém muitas rotinas que usam a entrada do índice zero e obtêm Link pelo ator principal. O mod precisa introduzir contexto de jogador por slot, atualizar atores/câmeras por contexto e compor o render de cada viewport.
 
-O plano técnico e os pontos de integração estão em [docs/SHIPWRIGHT_INTEGRATION.md](docs/SHIPWRIGHT_INTEGRATION.md). O perfil de controles está em [docs/CONTROLS.md](docs/CONTROLS.md).
+Leia a análise da arquitetura do upstream em docs/UPSTREAM_ARCHITECTURE.md, o plano de integração em docs/SHIPWRIGHT_INTEGRATION.md e o perfil de controles em docs/CONTROLS.md.
 
 ## Regras de projeto
 
-- O modo de um jogador deve continuar funcionando sem mudanças quando o modo festa estiver desativado.
-- Cada jogador precisa de estado, entrada, câmera e HUD próprios.
-- O modo PvP deve ser configurável e não pode bloquear a campanha.
-- Carregar/arremessar é uma brincadeira de movimento: não usa armas, dano ou alterações de vida.
-- Nenhuma ROM, arquivo extraído ou asset protegido do jogo será incluído neste repositório. O usuário deve fornecer sua própria cópia compatível, seguindo as exigências oficiais do Shipwright.
+- O modo single-player permanece inalterado quando a sessão local está desligada.
+- Cada jogador precisa de entrada, estado, câmera e HUD próprios.
+- PvP é opcional e não pode bloquear a campanha.
+- Carregar/arremessar é uma interação de festa sem dano; não altera armas, vida ou dano do jogador.
+- Eventos globais da campanha não podem executar quatro vezes por frame.
+- Nenhuma ROM, arquivo extraído ou asset protegido do jogo será incluído neste repositório. O usuário deve fornecer sua própria cópia compatível seguindo as exigências oficiais do Shipwright.
 
-## Referências técnicas
+## Referências
 
-- [Shipwright — repositório oficial](https://github.com/HarbourMasters/Shipwright)
-- [Guia oficial de modding](https://github.com/HarbourMasters/Shipwright/blob/develop/docs/MODDING.md)
-- [Arquitetura e integração](docs/SHIPWRIGHT_INTEGRATION.md)
+- Shipwright: https://github.com/HarbourMasters/Shipwright
+- Guia oficial de modding: https://github.com/HarbourMasters/Shipwright/blob/develop/docs/MODDING.md
+- Documentação oficial de build: https://github.com/HarbourMasters/Shipwright/blob/develop/docs/BUILDING.md
