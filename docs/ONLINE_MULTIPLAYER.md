@@ -23,7 +23,7 @@ As CVars registradas pelo bridge são:
 | \`gEnhancements.Ocarina4TimeOnlinePort\` | \`43383\` |
 | \`gEnhancements.Ocarina4TimeOnlinePlayerName\` | \`Player\` |
 
-O mod local precisa estar ativado e todos os participantes precisam usar builds compatíveis. A interface de lobby, formulário de código de convite, indicação de conexão e mensagens de erro ainda não foram adicionados ao menu. As CVars servem apenas para desenvolvimento.
+O mod local precisa estar ativado e todos os participantes precisam usar builds compatíveis. O painel `Network → Ocarina 4 Time` já expõe as configurações de conexão, campo de código, nome, host/porta e estado básico (offline, conectando, aguardando, pronto ou sala cheia). Ainda faltam um lobby com lista visual de participantes, convites, chat e mensagens de erro detalhadas.
 
 ## Mensagens implementadas
 
