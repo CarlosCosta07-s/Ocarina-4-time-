@@ -15,59 +15,73 @@ int main() {
     using namespace party;
 
     LocalSession session;
-    assert(session.JoinControllerPort(2) == JoinResult::Joined);
-    assert(session.JoinControllerPort(0) == JoinResult::Joined);
-
     MockOsContPad physicalPads[4]{};
-    physicalPads[2].button = 0x00004000U | 0x00002000U;
+    physicalPads[2].button = 0x00001000U | 0x00004000U | 0x00002000U;
     physicalPads[2].stick_x = 127;
     physicalPads[2].right_stick_y = -128;
-    physicalPads[0].button = 0x00004000U;
+    physicalPads[0].button = 0x00001000U | 0x00004000U;
     physicalPads[0].stick_y = 127;
     physicalPads[0].right_stick_x = 127;
 
     PadInputSampler sampler;
-    const ControllerPadArray firstSample = sampler.Sample(physicalPads, 4, 0x05U);
+    ControllerPadArray firstSample = sampler.Sample(physicalPads, 4, 0x05U);
     assert(firstSample[2].connected && firstSample[0].connected);
     assert(!firstSample[1].connected && !firstSample[3].connected);
     assert(firstSample[2].pressedButtons == firstSample[2].heldButtons);
 
-    const ControllerPadArray secondSample = sampler.Sample(physicalPads, 4, 0x05U);
-    assert(secondSample[2].pressedButtons == 0U);
-    assert(secondSample[2].heldButtons == firstSample[2].heldButtons);
+    const SessionEventArray joins = UpdateLocalSession(session, firstSample);
+    assert(joins[0].type == SessionEventType::Joined && joins[0].playerId == 0);
+    assert(joins[2].type == SessionEventType::Joined && joins[2].playerId == 1);
+    assert(session.GetPlayerCount() == 2);
+    assert((firstSample[0].pressedButtons & 0x00001000U) == 0U);
+    assert((firstSample[2].pressedButtons & 0x00001000U) == 0U);
+
+    const PlayerInputArray firstInputs = ReadPlayerInputs(session, firstSample);
+    assert(firstInputs[0].active && firstInputs[0].controllerPort == 0);
+    assert(firstInputs[1].active && firstInputs[1].controllerPort == 2);
+    assert(std::fabs(firstInputs[0].move.y - 1.0F) < 0.0001F);
+    assert(std::fabs(firstInputs[0].look.x - 1.0F) < 0.0001F);
+    assert(firstInputs[0].attackPressed && firstInputs[0].attackHeld);
+    assert(std::fabs(firstInputs[1].move.x - 1.0F) < 0.0001F);
+    assert(std::fabs(firstInputs[1].look.y + 1.0F) < 0.0001F);
+    assert(firstInputs[1].attackPressed && firstInputs[1].lockOnHeld);
+
+    ControllerPadArray heldSample = sampler.Sample(physicalPads, 4, 0x05U);
+    const SessionEventArray noJoins = UpdateLocalSession(session, heldSample);
+    assert(noJoins[0].type == SessionEventType::None && noJoins[2].type == SessionEventType::None);
+    assert(heldSample[0].pressedButtons == 0U && heldSample[2].pressedButtons == 0U);
 
     physicalPads[2].button = 0x00008000U | 0x00000020U;
-    physicalPads[0].button |= 0x00000010U | 0x00001000U;
-    const ControllerPadArray thirdSample = sampler.Sample(physicalPads, 4, 0x05U);
-    const PlayerInputArray inputs = ReadPlayerInputs(session, thirdSample);
-    assert(inputs[0].active && inputs[0].controllerPort == 2);
-    assert(inputs[1].active && inputs[1].controllerPort == 0);
-    assert(!inputs[2].active && !inputs[3].active);
+    physicalPads[0].button |= 0x00000010U;
+    ControllerPadArray actionSample = sampler.Sample(physicalPads, 4, 0x05U);
+    (void)UpdateLocalSession(session, actionSample);
+    const PlayerInputArray actionInputs = ReadPlayerInputs(session, actionSample);
+    assert(actionInputs[0].attackHeld && !actionInputs[0].attackPressed);
+    assert(actionInputs[0].tossPressed && !actionInputs[0].grabPressed);
+    assert(actionInputs[1].interactPressed && actionInputs[1].grabPressed);
+    assert(!actionInputs[1].attackHeld && !actionInputs[1].tossPressed);
 
-    assert(std::fabs(inputs[0].move.x - 1.0F) < 0.0001F);
-    assert(std::fabs(inputs[0].look.y + 1.0F) < 0.0001F);
-    assert(inputs[0].interactPressed);
-    assert(!inputs[0].attackHeld && !inputs[0].attackPressed);
-    assert(inputs[0].grabPressed && !inputs[0].tossPressed);
+    ControllerPadArray disconnected = sampler.Sample(physicalPads, 4, 0x01U);
+    const SessionEventArray leaves = UpdateLocalSession(session, disconnected);
+    assert(leaves[2].type == SessionEventType::Left && leaves[2].playerId == 1);
+    assert(session.GetPlayerCount() == 1);
 
-    assert(std::fabs(inputs[1].move.y - 1.0F) < 0.0001F);
-    assert(std::fabs(inputs[1].look.x - 1.0F) < 0.0001F);
-    assert(inputs[1].attackHeld && !inputs[1].attackPressed);
-    assert(inputs[1].tossPressed && inputs[1].menuPressed);
-
-    physicalPads[2].button = 0U;
-    const ControllerPadArray released = sampler.Sample(physicalPads, 4, 0x01U);
-    assert(!released[2].connected && released[0].connected);
-    const ControllerPadArray reconnected = sampler.Sample(physicalPads, 4, 0x05U);
-    assert(reconnected[2].connected && reconnected[2].pressedButtons == 0U);
+    physicalPads[2].button = 0x00001000U;
+    ControllerPadArray reconnected = sampler.Sample(physicalPads, 4, 0x05U);
+    const SessionEventArray rejoins = UpdateLocalSession(session, reconnected);
+    assert(rejoins[2].type == SessionEventType::Joined && rejoins[2].playerId == 1);
+    assert(session.GetPlayerCount() == 2);
+    assert((reconnected[2].pressedButtons & 0x00001000U) == 0U);
 
     PlayerInputSettings custom;
     custom.bindings.interact = 0x00000100U;
     custom.bindings.grab = 0U;
-    physicalPads[2].button = 0x00000100U | 0x00000020U;
-    const ControllerPadArray customPads = sampler.Sample(physicalPads, 4, 0x05U);
+    physicalPads[2].button = 0x00001000U | 0x00000100U | 0x00000020U;
+    ControllerPadArray customPads = sampler.Sample(physicalPads, 4, 0x05U);
+    const SessionEventArray customEvents = UpdateLocalSession(session, customPads);
+    assert(customEvents[2].type == SessionEventType::None);
     const PlayerInputArray remapped = ReadPlayerInputs(session, customPads, custom);
-    assert(remapped[0].interactPressed && !remapped[0].grabPressed);
+    assert(remapped[1].interactPressed && !remapped[1].grabPressed);
 
     assert(NormalizeAxis(-128) == -1.0F);
     assert(NormalizeAxis(127) == 1.0F);
