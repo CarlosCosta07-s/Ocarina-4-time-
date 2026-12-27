@@ -68,18 +68,23 @@ bool IsValidOnlineRoomCode(const std::string& roomCode) {
            });
 }
 
-float ReadJsonFloat(const nlohmann::json& object, const char* key, float fallback = 0.0F) {
+bool ReadJsonFloat(const nlohmann::json& object, const char* key, float& output) {
     if (!object.is_object()) {
-        return fallback;
+        return false;
     }
     const auto value = object.find(key);
     if (value == object.end() || !value->is_number()) {
-        return fallback;
+        return false;
     }
     try {
-        return value->get<float>();
+        const float parsed = value->get<float>();
+        if (!std::isfinite(parsed)) {
+            return false;
+        }
+        output = parsed;
+        return true;
     } catch (...) {
-        return fallback;
+        return false;
     }
 }
 
@@ -174,8 +179,10 @@ bool ParseRemoteVisualState(const nlohmann::json& packet, party::RemotePlayerVis
     if (!ReadJsonInteger(packet.value("unk_862", nlohmann::json{}), visual.unknown862)) {
         return false;
     }
-    visual.unknown85C = ReadJsonFloat(packet, "unk_85C");
-    return std::isfinite(visual.unknown85C) && std::fabs(visual.unknown85C) <= 100000.0F;
+    if (!ReadJsonFloat(packet, "unk_85C", visual.unknown85C)) {
+        return false;
+    }
+    return std::fabs(visual.unknown85C) <= 100000.0F;
 }
 
 void ResetOnlineState() {
@@ -335,21 +342,34 @@ void UpdateOnlineRelay() {
             party::OnlinePlayerSnapshot snapshot{};
             snapshot.peerId = peerId;
             snapshot.playerId = playerId;
-            snapshot.sequence = packet.value("sequence", 0U);
-            snapshot.sceneId = packet.value("sceneId", static_cast<std::uint16_t>(0));
-            snapshot.roomId = packet.value("roomId", static_cast<std::int16_t>(-1));
-            snapshot.entranceIndex = packet.value("entranceIndex", 0U);
 
-            const nlohmann::json position = packet.value("position", nlohmann::json::object());
-            const nlohmann::json velocity = packet.value("velocity", nlohmann::json::object());
-            const nlohmann::json facing = packet.value("facing", nlohmann::json::object());
-            snapshot.player.position = {
-                ReadJsonFloat(position, "x"), ReadJsonFloat(position, "y"), ReadJsonFloat(position, "z")};
-            snapshot.player.velocity = {
-                ReadJsonFloat(velocity, "x"), ReadJsonFloat(velocity, "y"), ReadJsonFloat(velocity, "z")};
-            snapshot.player.facingX = ReadJsonFloat(facing, "x");
-            snapshot.player.facingZ = ReadJsonFloat(facing, "z");
-            snapshot.player.motion = party::PlayerMotion::Free;
+            int motion = -1;
+            if (!ReadJsonInteger(packet.value("sequence", nlohmann::json{}), snapshot.sequence) ||
+                !ReadJsonInteger(packet.value("sceneId", nlohmann::json{}), snapshot.sceneId) ||
+                !ReadJsonInteger(packet.value("roomId", nlohmann::json{}), snapshot.roomId) ||
+                !ReadJsonInteger(packet.value("entranceIndex", nlohmann::json{}), snapshot.entranceIndex) ||
+                !ReadJsonInteger(packet.value("motion", nlohmann::json{}), motion) ||
+                motion != static_cast<int>(party::PlayerMotion::Free)) {
+                continue;
+            }
+
+            const auto position = packet.find("position");
+            const auto velocity = packet.find("velocity");
+            const auto facing = packet.find("facing");
+            if (position == packet.end() || velocity == packet.end() || facing == packet.end() ||
+                !position->is_object() || !velocity->is_object() || !facing->is_object() ||
+                !ReadJsonFloat(*position, "x", snapshot.player.position.x) ||
+                !ReadJsonFloat(*position, "y", snapshot.player.position.y) ||
+                !ReadJsonFloat(*position, "z", snapshot.player.position.z) ||
+                !ReadJsonFloat(*velocity, "x", snapshot.player.velocity.x) ||
+                !ReadJsonFloat(*velocity, "y", snapshot.player.velocity.y) ||
+                !ReadJsonFloat(*velocity, "z", snapshot.player.velocity.z) ||
+                !ReadJsonFloat(*facing, "x", snapshot.player.facingX) ||
+                !ReadJsonFloat(*facing, "z", snapshot.player.facingZ)) {
+                continue;
+            }
+
+            snapshot.player.motion = static_cast<party::PlayerMotion>(motion);
             if (!ParseRemoteVisualState(packet, snapshot.visual)) {
                 continue;
             }
