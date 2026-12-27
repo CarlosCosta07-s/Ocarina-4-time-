@@ -2,6 +2,9 @@
 
 #include "party/PartyRuntime.hpp"
 
+#include <array>
+#include <cstdint>
+
 struct PlayState;
 
 namespace Ocarina4Time {
@@ -14,5 +17,12 @@ void CoopAvatarActor_Sync(PlayState* play, party::PartyRuntime& runtime);
 // Secondary avatars are handled by CoopAvatarActor_Update.
 void CoopAvatarActor_UpdateMainPlayerInteraction(PlayState* play, party::PartyRuntime& runtime);
 void CoopAvatarActor_ResetMainPlayerInteraction(PlayState* play);
+
+// Applies per-slot tunic overrides only between the world draw begin/end hooks.
+// The original equipment value is restored before gameplay continues.
+void CoopAvatarActor_BeginAppearanceDraw(
+    PlayState* play, const std::array<std::int8_t, party::kMaxLocalPlayers>& tunicOverrides);
+void CoopAvatarActor_EndAppearanceDraw(PlayState* play);
+void CoopAvatarActor_ResetAppearanceDraw();
 
 } // namespace Ocarina4Time
