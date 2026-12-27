@@ -651,6 +651,68 @@ const CharacterAssetScanResult& GetCharacterAssetScanResult() {
     return sCharacterAssetScanResult;
 }
 
+bool AppendCharacterAssetLimbToPart(
+    const CharacterAssetSkeleton& skeleton,
+    const CharacterAssetLimb& sourceLimb,
+    party::CharacterAttachmentPoint targetAttachment,
+    const party::CharacterBounds& targetBounds,
+    const party::Vec3& sourceAnchor,
+    const party::Vec3& targetAnchor,
+    const party::Vec3& rotationOffsetRadians,
+    party::CharacterPartDefinition& definition) {
+    if (skeleton.resourcePath.empty() || skeleton.displayName.empty() ||
+        definition.id == party::kNoCharacterPart || definition.displayName.empty() ||
+        sourceLimb.hookLimbIndex == 0U ||
+        supportedAgeMask == 0U) {
+        // supportedAgeMask is validated by the catalogue below; this branch
+        // intentionally handles only source/definition identity.
+        return false;
+    }
+
+    const auto canonicalLimb = std::find_if(
+        skeleton.limbs.begin(), skeleton.limbs.end(),
+        [&sourceLimb](const CharacterAssetLimb& candidate) {
+            return candidate.hookLimbIndex == sourceLimb.hookLimbIndex &&
+                   candidate.resourcePath == sourceLimb.resourcePath;
+        });
+    if (canonicalLimb == skeleton.limbs.end() ||
+        (canonicalLimb->kind != CharacterAssetLimbKind::Standard &&
+         canonicalLimb->kind != CharacterAssetLimbKind::Lod) ||
+        !canonicalLimb->hasDisplayList || canonicalLimb->requiresSpecializedRenderer ||
+        !canonicalLimb->vertexBoundsComplete || !canonicalLimb->vertexBounds.IsValid() ||
+        canonicalLimb->primaryDisplayListPath.empty() ||
+        std::string(party::GetCharacterAttachmentPointName(targetAttachment)) == "Unknown") {
+        return false;
+    }
+
+    const party::CharacterBounds sourceBounds{
+        canonicalLimb->vertexBounds.minimum,
+        canonicalLimb->vertexBounds.maximum,
+    };
+    party::CharacterPartMeshFragment fragment{};
+    if (!party::CreateCharacterPartMeshFragment(
+            canonicalLimb->hookLimbIndex, targetAttachment, sourceBounds, targetBounds,
+            sourceAnchor, targetAnchor, rotationOffsetRadians, fragment)) {
+        return false;
+    }
+
+    fragment.sourceModelName = skeleton.displayName;
+    fragment.sourceSkeletonPath = skeleton.resourcePath;
+    fragment.sourceDisplayListPath = canonicalLimb->primaryDisplayListPath;
+    fragment.secondaryDisplayListPath = canonicalLimb->secondaryDisplayListPath;
+
+    party::CharacterPartDefinition candidate = definition;
+    candidate.meshes.push_back(std::move(fragment));
+
+    party::CharacterPartCatalog validator;
+    if (!validator.RegisterPart(candidate)) {
+        return false;
+    }
+
+    definition = std::move(candidate);
+    return true;
+}
+
 bool BuildCharacterPartDefinitionFromLimb(
     const CharacterAssetSkeleton& skeleton,
     const CharacterAssetLimb& sourceLimb,
@@ -664,47 +726,13 @@ bool BuildCharacterPartDefinitionFromLimb(
     const party::Vec3& rotationOffsetRadians,
     std::uint8_t supportedAgeMask,
     party::CharacterPartDefinition& output) {
-    if (partId == party::kNoCharacterPart || skeleton.resourcePath.empty() ||
-        skeleton.displayName.empty() || displayName.empty() ||
-        sourceLimb.hookLimbIndex == 0U ||
-        (sourceLimb.kind != CharacterAssetLimbKind::Standard &&
-         sourceLimb.kind != CharacterAssetLimbKind::Lod) ||
-        !sourceLimb.hasDisplayList || sourceLimb.requiresSpecializedRenderer ||
-        !sourceLimb.vertexBoundsComplete || !sourceLimb.vertexBounds.IsValid() ||
+    if (partId == party::kNoCharacterPart || displayName.empty() ||
+        std::string(party::GetCharacterPartSlotName(slot)) == "Unknown" ||
         supportedAgeMask == 0U ||
         (supportedAgeMask & static_cast<std::uint8_t>(
-            ~(party::kCharacterSupportsChild | party::kCharacterSupportsAdult))) != 0U ||
-        std::string(party::GetCharacterPartSlotName(slot)) == "Unknown" ||
-        std::string(party::GetCharacterAttachmentPointName(targetAttachment)) == "Unknown") {
+            ~(party::kCharacterSupportsChild | party::kCharacterSupportsAdult))) != 0U) {
         return false;
     }
-
-    const auto canonicalLimb = std::find_if(
-        skeleton.limbs.begin(), skeleton.limbs.end(),
-        [&sourceLimb](const CharacterAssetLimb& candidate) {
-            return candidate.hookLimbIndex == sourceLimb.hookLimbIndex &&
-                   candidate.resourcePath == sourceLimb.resourcePath;
-        });
-    if (canonicalLimb == skeleton.limbs.end() ||
-        !canonicalLimb->vertexBoundsComplete || !canonicalLimb->vertexBounds.IsValid()) {
-        return false;
-    }
-
-    const party::CharacterBounds sourceBounds{
-        canonicalLimb->vertexBounds.minimum,
-        canonicalLimb->vertexBounds.maximum,
-    };
-    party::CharacterPartMeshFragment fragment{};
-    if (canonicalLimb->primaryDisplayListPath.empty() ||
-        !party::CreateCharacterPartMeshFragment(
-            canonicalLimb->hookLimbIndex, targetAttachment, sourceBounds, targetBounds,
-            sourceAnchor, targetAnchor, rotationOffsetRadians, fragment)) {
-        return false;
-    }
-    fragment.sourceModelName = skeleton.displayName;
-    fragment.sourceSkeletonPath = skeleton.resourcePath;
-    fragment.sourceDisplayListPath = canonicalLimb->primaryDisplayListPath;
-    fragment.secondaryDisplayListPath = canonicalLimb->secondaryDisplayListPath;
 
     party::CharacterPartDefinition candidate{};
     candidate.id = partId;
@@ -713,10 +741,10 @@ bool BuildCharacterPartDefinitionFromLimb(
     candidate.sourceModelName = skeleton.displayName;
     candidate.sourceSkeletonPath = skeleton.resourcePath;
     candidate.supportedAgeMask = supportedAgeMask;
-    candidate.meshes.push_back(std::move(fragment));
 
-    party::CharacterPartCatalog validator;
-    if (!validator.RegisterPart(candidate)) {
+    if (!AppendCharacterAssetLimbToPart(
+            skeleton, sourceLimb, targetAttachment, targetBounds,
+            sourceAnchor, targetAnchor, rotationOffsetRadians, candidate)) {
         return false;
     }
 
