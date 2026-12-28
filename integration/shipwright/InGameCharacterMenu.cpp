@@ -236,14 +236,22 @@ void UpdateInGameCharacterMenu(PlayState* play) {
         return;
     }
 
-    if ((pressed & BTN_CUP) != 0U) {
-        sSelectedPlayer = static_cast<std::uint8_t>((sSelectedPlayer + 1U) % 4U);
+    // The Shipwright pause menu reserves L for its debug overlay and R for
+    // page switching. Use C-Up + C-Left/Right as a modifier chord instead.
+    // The quest page closes this overlay above, so its C-Up randomizer action
+    // remains untouched.
+    const bool categoryPrevious =
+        (pressed & (BTN_CUP | BTN_CLEFT)) == (BTN_CUP | BTN_CLEFT);
+    const bool categoryNext =
+        (pressed & (BTN_CUP | BTN_CRIGHT)) == (BTN_CUP | BTN_CRIGHT);
+    if (categoryPrevious || categoryNext) {
+        ChangeSelectedCategory(categoryPrevious ? -1 : 1);
+        return;
     }
 
-    if ((pressed & BTN_L) != 0U) {
-        ChangeSelectedCategory(-1);
-    } else if ((pressed & BTN_R) != 0U) {
-        ChangeSelectedCategory(1);
+    if ((pressed & BTN_CUP) != 0U) {
+        sSelectedPlayer = static_cast<std::uint8_t>((sSelectedPlayer + 1U) % 4U);
+        sFeedback.clear();
     }
 
     if ((pressed & BTN_CLEFT) != 0U) {
@@ -317,8 +325,10 @@ void DrawInGameCharacterMenu(PlayState* play) {
 
     GfxPrint_SetColor(&printer, 194, 195, 203, 255);
     GfxPrint_SetPos(&printer, 8, 20);
-    GfxPrint_Printf("C-UP: PLAYER   L/R: CATEGORY");
+    GfxPrint_Printf("C-UP: PLAYER");
     GfxPrint_SetPos(&printer, 8, 22);
+    GfxPrint_Printf("C-UP + C-LEFT/RIGHT: CATEGORY");
+    GfxPrint_SetPos(&printer, 8, 24);
     GfxPrint_Printf("C-LEFT / RIGHT: SELECT");
     GfxPrint_SetPos(&printer, 8, 24);
     GfxPrint_Printf("C-DOWN: CLOSE");
