@@ -87,6 +87,8 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
     static party::CharacterPartDefinition draft{};
     static party::CharacterAppearance previewAppearance{};
     static int previewAgeIndex = -1;
+    static int previewPlayerSlot = 0;
+    static int previousPreviewPlayerSlot = -1;
     static char displayName[64] = "Custom part";
     static std::array<float, 3> targetMinimum{};
     static std::array<float, 3> targetMaximum{};
@@ -125,17 +127,25 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
     ImGui::Combo("Supported Link age##O4TPartAge", &ageMaskIndex, kAgeMasks, 3);
     const party::CharacterAge applyAge =
         gSaveContext.linkAge == LINK_AGE_ADULT ? party::CharacterAge::Adult : party::CharacterAge::Child;
+    static const char* kPlayerSlots[] = {
+        "Player 1 (Link)", "Player 2", "Player 3", "Player 4",
+    };
+    ImGui::Combo("Target player##O4TPartPlayer", &previewPlayerSlot,
+                 kPlayerSlots, static_cast<int>(party::kMaxLocalPlayers));
     const int currentAgeIndex = applyAge == party::CharacterAge::Adult ? 1 : 0;
-    if (previewAgeIndex != currentAgeIndex) {
+    if (previewAgeIndex != currentAgeIndex || previousPreviewPlayerSlot != previewPlayerSlot) {
         previewAppearance = {};
         party::CharacterAppearance savedAppearance{};
         party::CharacterAge savedAge = applyAge;
-        if (GetPlayerCharacterAppearance(0U, savedAppearance, savedAge) && savedAge == applyAge) {
+        if (GetPlayerCharacterAppearance(static_cast<std::uint8_t>(previewPlayerSlot),
+                                         savedAppearance, savedAge) && savedAge == applyAge) {
             previewAppearance = savedAppearance;
         }
         previewAgeIndex = currentAgeIndex;
+        previousPreviewPlayerSlot = previewPlayerSlot;
     }
-    ImGui::Text("The part will be applied to current Link age: %s",
+    ImGui::Text("Target: %s | current Link age: %s",
+                kPlayerSlots[previewPlayerSlot],
                 applyAge == party::CharacterAge::Adult ? "Adult" : "Child");
 
     ImGui::Spacing();
@@ -223,36 +233,39 @@ void DrawCharacterPartCalibration(const CharacterAssetScanResult& scan,
             ImGui::TextColored(ImVec4(1.0f, 0.65f, 0.2f, 1.0f),
                                "The selected appearance age is not supported by this part.");
         }
-        if (allowedAge && ImGui::Button("Register and apply to Link##O4TRegisterDraft")) {
+        if (allowedAge && ImGui::Button("Register and apply to selected player##O4TRegisterDraft")) {
             const std::uint16_t registeredId = draft.id;
             const party::CharacterPartSlot registeredSlot = draft.slot;
+            const std::uint8_t targetPlayerSlot = static_cast<std::uint8_t>(previewPlayerSlot);
             if (RegisterCharacterPartDefinition(draft)) {
                 party::CharacterAppearance updatedAppearance = previewAppearance;
                 updatedAppearance.partIds[static_cast<std::size_t>(registeredSlot)] = registeredId;
-                bool applied = SetPlayerCharacterAppearance(0U, updatedAppearance, applyAge);
+                bool applied = SetPlayerCharacterAppearance(targetPlayerSlot, updatedAppearance, applyAge);
                 if (applied) {
                     previewAppearance = updatedAppearance;
                 } else {
                     // Preserve the new part even if another selected slot is
-                    // incompatible with the currently active Link age.
+                    // incompatible with the selected player's current profile.
                     party::CharacterAppearance singlePartAppearance{};
                     singlePartAppearance.partIds[static_cast<std::size_t>(registeredSlot)] = registeredId;
-                    applied = SetPlayerCharacterAppearance(0U, singlePartAppearance, applyAge);
+                    applied = SetPlayerCharacterAppearance(targetPlayerSlot, singlePartAppearance, applyAge);
                     if (applied) {
                         previewAppearance = singlePartAppearance;
                     }
                 }
 
                 const bool persisted = SaveCharacterModelCustomizations();
+                const std::string targetPlayerName =
+                    "Player " + std::to_string(static_cast<unsigned>(targetPlayerSlot) + 1U);
                 if (applied) {
                     statusMessage = persisted
-                        ? "Registered, applied to the main Link and saved to Shipwright user data."
-                        : "Applied to Link for this session, but the customization file could not be saved.";
+                        ? "Registered, applied to " + targetPlayerName + " and saved to Shipwright user data."
+                        : "Applied to " + targetPlayerName + " for this session, but the customization file could not be saved.";
                     CVarSetInteger(CVAR_PARTY_PARTS_ENABLED, 1);
                     SaveSettings();
                 } else {
                     statusMessage = persisted
-                        ? "The part definition was saved, but it cannot be applied to Link at the current age."
+                        ? "The part definition was saved, but it cannot be applied to " + targetPlayerName + " at the current age."
                         : "Registered for this session, but it could not be applied or saved.";
                 }
                 ++nextPartId;
@@ -462,7 +475,7 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
         CVarCheckbox("Enable experimental modular Link parts##O4TModularParts",
                      CVAR_PARTY_PARTS_ENABLED,
                      CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
-                         .Tooltip("Applies registered, calibrated donor meshes to the main Link model. Disabled by default."));
+                         .Tooltip("Applies registered, calibrated donor meshes to locally controlled player models. Disabled by default."));
     if (modularPartsChanged) {
         SaveSettings();
     }

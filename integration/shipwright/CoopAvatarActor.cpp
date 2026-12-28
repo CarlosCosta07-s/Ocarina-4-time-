@@ -508,6 +508,44 @@ void PublishActorState(party::PlayerContext& context, const Actor* actor) {
 
 } // namespace
 
+bool CoopAvatarActor_GetDrawInfo(PlayState* play, Player* player,
+                                 std::uint8_t& playerSlot, bool& isRemote,
+                                 std::int32_t& linkAge) {
+    if (play == nullptr || player == nullptr) {
+        return false;
+    }
+
+    if (player == GET_PLAYER(play)) {
+        playerSlot = 0U;
+        isRemote = false;
+        linkAge = gSaveContext.linkAge;
+        return true;
+    }
+
+    for (std::uint8_t candidateSlot = kFirstSecondaryPlayer;
+         candidateSlot < party::kMaxLocalPlayers; ++candidateSlot) {
+        Actor* avatar = FindAvatar(play, candidateSlot);
+        if (avatar != &player->actor) {
+            continue;
+        }
+
+        const party::PlayerContext* context =
+            sPlayerContexts != nullptr ? sPlayerContexts->Get(candidateSlot) : nullptr;
+        if (context == nullptr || sAvatarAge[candidateSlot] < 0) {
+            return false;
+        }
+
+        playerSlot = candidateSlot;
+        isRemote = context->remote;
+        linkAge = context->remote && context->hasRemoteVisual
+                      ? context->remoteVisual.linkAge
+                      : sAvatarAge[candidateSlot];
+        return true;
+    }
+
+    return false;
+}
+
 void CoopAvatarActor_BeginAppearanceDraw(
     PlayState* play, const std::array<std::int8_t, party::kMaxLocalPlayers>& tunicOverrides) {
     // Recover from a skipped/aborted draw before starting another scoped override.

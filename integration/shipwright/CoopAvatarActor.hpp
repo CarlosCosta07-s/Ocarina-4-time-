@@ -25,4 +25,10 @@ void CoopAvatarActor_BeginAppearanceDraw(
 void CoopAvatarActor_EndAppearanceDraw(PlayState* play);
 void CoopAvatarActor_ResetAppearanceDraw();
 
+// Resolves a Player_Draw invocation to player slot and age. Remote online
+// avatars are identified so local-only appearance data is never applied to them.
+bool CoopAvatarActor_GetDrawInfo(PlayState* play, Player* player,
+                                 std::uint8_t& playerSlot, bool& isRemote,
+                                 std::int32_t& linkAge);
+
 } // namespace Ocarina4Time

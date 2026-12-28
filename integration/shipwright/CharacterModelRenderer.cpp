@@ -1,5 +1,7 @@
 #include "CharacterModelRenderer.hpp"
 
+#include "CoopAvatarActor.hpp"
+
 #include "party/CharacterCustomizationPersistence.hpp"
 
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
@@ -96,14 +98,16 @@ s32 GetPlayerLimbIndex(party::CharacterAttachmentPoint attachment) {
 }
 
 bool BuildCharacterLimbDisplayList(PlayState* play,
+                                   std::uint8_t playerSlot,
                                    s32 limbIndex,
                                    Gfx* originalDisplayList,
                                    Gfx** outputDisplayList) {
-    if (play == nullptr || outputDisplayList == nullptr || !sAppearanceValid[0]) {
+    if (play == nullptr || playerSlot >= kPlayerAppearanceSlots ||
+        outputDisplayList == nullptr || !sAppearanceValid[playerSlot]) {
         return false;
     }
 
-    const party::CharacterAssembly& assembly = sAssemblies[0];
+    const party::CharacterAssembly& assembly = sAssemblies[playerSlot];
     std::array<Gfx*, kMaximumFragmentsPerLinkLimb> donorDisplayLists{};
     std::array<Mtx*, kMaximumFragmentsPerLinkLimb> donorTransforms{};
     std::size_t selectedCount = 0U;
@@ -273,21 +277,26 @@ void RegisterCharacterModelRenderer() {
         Player* player = static_cast<Player*>(va_arg(args, void*));
         PlayState* play = va_arg(args, PlayState*);
 
-        // The secondary coop actors currently draw through CoopAvatarActor and
-        // do not pass through Player_DrawImpl; keep this hook scoped to Link.
-        if (player == nullptr || play == nullptr || player != GET_PLAYER(play) ||
-            displayList == nullptr || !sAppearanceValid[0]) {
+        if (player == nullptr || play == nullptr || displayList == nullptr) {
+            return;
+        }
+
+        std::uint8_t playerSlot = 0U;
+        bool isRemote = false;
+        std::int32_t linkAge = LINK_AGE_CHILD;
+        if (!CoopAvatarActor_GetDrawInfo(play, player, playerSlot, isRemote, linkAge) ||
+            isRemote || playerSlot >= kPlayerAppearanceSlots || !sAppearanceValid[playerSlot]) {
             return;
         }
 
         const party::CharacterAge liveAge =
-            gSaveContext.linkAge == LINK_AGE_ADULT ? party::CharacterAge::Adult : party::CharacterAge::Child;
-        if (sAges[0] != liveAge) {
+            linkAge == LINK_AGE_ADULT ? party::CharacterAge::Adult : party::CharacterAge::Child;
+        if (sAges[playerSlot] != liveAge) {
             return;
         }
 
         Gfx* replacement = nullptr;
-        if (BuildCharacterLimbDisplayList(play, limbIndex, *displayList, &replacement)) {
+        if (BuildCharacterLimbDisplayList(play, playerSlot, limbIndex, *displayList, &replacement)) {
             *displayList = replacement;
         }
     });
