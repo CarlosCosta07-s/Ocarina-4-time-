@@ -31,6 +31,7 @@ extern SaveContext gSaveContext;
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 namespace Ocarina4Time {
 namespace {
@@ -358,6 +359,29 @@ bool GetPlayerCharacterAppearance(std::uint8_t playerSlot,
     appearance = sAppearances[playerSlot];
     age = sAges[playerSlot];
     return true;
+}
+
+std::vector<CharacterPartMenuOption> GetCharacterPartOptions(party::CharacterPartSlot slot,
+                                                              party::CharacterAge age) {
+    std::vector<CharacterPartMenuOption> options;
+    if (slot >= party::CharacterPartSlot::Count) {
+        return options;
+    }
+
+    const std::uint8_t requiredAgeMask =
+        age == party::CharacterAge::Adult ? party::kCharacterSupportsAdult
+                                          : party::kCharacterSupportsChild;
+    const auto matchingParts = sCharacterPartCatalog.GetPartsForSlot(slot);
+    options.reserve(matchingParts.size());
+    for (const party::CharacterPartDefinition* definition : matchingParts) {
+        if (definition == nullptr ||
+            (definition->supportedAgeMask & requiredAgeMask) == 0U) {
+            continue;
+        }
+        options.push_back({definition->id, definition->displayName});
+    }
+    // CharacterPartCatalog is ID ordered; preserve that order for stable menu navigation.
+    return options;
 }
 
 
