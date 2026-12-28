@@ -472,7 +472,7 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
 
     ImGui::TextWrapped("Character tunics are edited inside the game. Open the pause screen and press C-Down to show or hide the Ocarina 4 Time appearance panel.");
     const bool modularPartsChanged =
-        CVarCheckbox("Enable experimental modular Link parts##O4TModularParts",
+        CVarCheckbox("Enable experimental modular character parts##O4TModularParts",
                      CVAR_PARTY_PARTS_ENABLED,
                      CheckboxOptions().DefaultValue(false).Color(THEME_COLOR)
                          .Tooltip("Applies registered, calibrated donor meshes to locally controlled player models. Disabled by default."));

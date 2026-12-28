@@ -60,6 +60,13 @@ int main() {
     data.parts.push_back(composite);
     data.appearances[0].partIds[static_cast<std::size_t>(CharacterPartSlot::BackAccessory)] = 202U;
 
+    data.ages[1] = CharacterAge::Child;
+    data.appearances[1].partIds[static_cast<std::size_t>(CharacterPartSlot::BackAccessory)] = 202U;
+    data.ages[2] = CharacterAge::Adult;
+    data.appearances[2].partIds[static_cast<std::size_t>(CharacterPartSlot::Head)] = 201U;
+    data.ages[3] = CharacterAge::Child;
+    data.appearances[3].partIds[static_cast<std::size_t>(CharacterPartSlot::BackAccessory)] = 202U;
+
     std::string serialized = "sentinel";
     assert(SerializeCharacterCustomizationSaveData(data, serialized));
     assert(serialized.find("O4T_CUSTOMIZATION\t1\n") == 0U);
@@ -83,6 +90,10 @@ int main() {
     assert(restored.appearances[0].partIds ==
            data.appearances[0].partIds);
     assert(restored.ages[0] == CharacterAge::Adult);
+    for (std::size_t playerSlot = 0U; playerSlot < kCharacterCustomizationPlayerCount; ++playerSlot) {
+        assert(restored.appearances[playerSlot].partIds == data.appearances[playerSlot].partIds);
+        assert(restored.ages[playerSlot] == data.ages[playerSlot]);
+    }
 
     CharacterCustomizationSaveData unchanged{};
     unchanged.ages[2] = CharacterAge::Adult;
