@@ -480,8 +480,8 @@ void DrawOcarina4TimeMenu(WidgetInfo&) {
         SaveSettings();
     }
     ImGui::TextWrapped(
-        "Modular model parts are experimental and kept in memory for this game session. The current renderer only "
-        "covers the main Link actor; local coop avatars still need their own draw adapter.");
+        "Modular model parts are experimental. The renderer supports all four local player slots, including "
+        "secondary coop avatars. Remote online avatars are excluded until modular appearance data is synchronized.");
     if (CVarGetInteger(CVAR_PARTY_DEVELOPER_TOOLS, 0) != 0) {
         DrawCharacterModelExplorer();
     }

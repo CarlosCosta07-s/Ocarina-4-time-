@@ -46,7 +46,7 @@ Mod experimental de multiplayer local e online para Ship of Harkinian. O núcleo
 | Menu de aparência na pausa | Primeiro painel in-game com seleção de jogador e túnica; depende do patch dedicado `OnPauseMenuDraw` e ainda precisa de compilação integrada e validação visual no Shipwright |
 | Inspeção técnica de modelos 3D | Scanner manual de `objects/*` e `alt/objects/*`, oculto por padrão atrás de `gEnhancements.Ocarina4TimeDeveloperTools`; mede bounds OTR resolvíveis e marca medições parciais quando há comandos antigos ou referências não resolvidas |
 | Calibração de peças doadoras | Editor técnico para escolher membro rígido, slot, ponto de encaixe, bounds/âncoras e anexar fragmentos de esqueletos diferentes; catálogo e aparências são salvos no diretório de dados do Shipwright |
-| Renderer modular do Link | Hook experimental `VB_PLAYER_OVERRIDE_LIMB_DRAW` para substituir ou sobrepor display lists por membro, com matriz por fragmento e validação da idade atual; ainda sem build completo nem teste visual no jogo |
+| Renderer modular dos jogadores locais | Hook experimental `VB_PLAYER_OVERRIDE_LIMB_DRAW` para Link e avatares cooperativos locais nos quatro slots, com matriz por fragmento e validação de idade; jogadores remotos online aguardam sincronização de aparência. Ainda sem build completo nem teste visual no jogo |
 | Núcleo de montagem modular | Catálogo de 18 slots, fragmentos multi-rig, compatibilidade criança/adulto, encaixe e serialização versionada testados; sincronização online de aparências ainda não existe |
 | Entradas de agarrar/arremessar no `PartyRuntime` | Implementadas e aprovadas na CI do núcleo, incluindo carregar/arremessar o Link |
 | Seleção de alvo e saneamento de vínculos | Implementados no núcleo; testes adicionados |

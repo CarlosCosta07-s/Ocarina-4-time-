@@ -6,6 +6,7 @@
 #include <cstdint>
 
 struct PlayState;
+struct Player;
 
 namespace Ocarina4Time {
 
